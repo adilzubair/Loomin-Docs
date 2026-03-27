@@ -1,0 +1,414 @@
+:root {
+  color-scheme: light;
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  background:
+    radial-gradient(circle at top left, rgba(235, 126, 75, 0.18), transparent 32%),
+    radial-gradient(circle at top right, rgba(27, 92, 133, 0.18), transparent 30%),
+    linear-gradient(180deg, #f6f1ea 0%, #ece5db 100%);
+  color: #1f2430;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.loading-shell,
+.app-shell {
+  min-height: 100vh;
+}
+
+.loading-shell {
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+}
+
+.app-shell {
+  padding: 22px;
+  display: grid;
+  gap: 18px;
+}
+
+.topbar,
+.footer-bar,
+.editor-pane,
+.sidebar {
+  border: 1px solid rgba(36, 41, 46, 0.12);
+  background: rgba(255, 251, 246, 0.86);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 18px 50px rgba(79, 59, 36, 0.08);
+}
+
+.topbar {
+  border-radius: 22px;
+  padding: 18px 20px;
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: center;
+}
+
+.topbar__identity,
+.topbar__controls {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.status-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #b7b0a6;
+}
+
+.status-dot.is-live {
+  background: #2d8f62;
+  box-shadow: 0 0 0 6px rgba(45, 143, 98, 0.15);
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.7rem;
+  color: #786c5c;
+}
+
+.title-input {
+  border: none;
+  background: transparent;
+  font-family: "IBM Plex Serif", Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #201d18;
+  min-width: 320px;
+}
+
+.title-input:focus {
+  outline: none;
+}
+
+.token-meter {
+  min-width: 260px;
+}
+
+.token-meter__header,
+.token-meter__stats,
+.footer-bar__meta,
+.editor-pane__header,
+.editor-pane__toolbar,
+.sidebar__tabs,
+.selection-card__actions,
+.file-card__actions {
+  display: flex;
+  align-items: center;
+}
+
+.token-meter__header,
+.token-meter__stats,
+.footer-bar__meta {
+  justify-content: space-between;
+}
+
+.token-meter__header {
+  margin-bottom: 8px;
+  font-size: 0.88rem;
+}
+
+.token-meter__bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(48, 44, 37, 0.1);
+}
+
+.token-meter__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #d06b3b 0%, #b63d2d 100%);
+}
+
+.token-meter__stats {
+  margin-top: 8px;
+  font-size: 0.78rem;
+  color: #6e6458;
+}
+
+.model-select {
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.model-select select,
+.chat-form textarea,
+.sidebar__tabs button,
+.selection-card button,
+.file-card button,
+.editor-pane__toolbar button {
+  border-radius: 12px;
+  border: 1px solid rgba(48, 44, 37, 0.14);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.model-select select {
+  min-width: 220px;
+  padding: 10px 12px;
+}
+
+.session-pill {
+  border-radius: 999px;
+  padding: 10px 14px;
+  background: rgba(33, 45, 60, 0.08);
+  color: #243242;
+  font-size: 0.85rem;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(340px, 0.8fr);
+  gap: 18px;
+  min-height: 72vh;
+}
+
+.editor-pane,
+.sidebar {
+  border-radius: 24px;
+  overflow: hidden;
+}
+
+.editor-pane {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.editor-pane__header {
+  justify-content: space-between;
+  padding: 18px 20px;
+  border-bottom: 1px solid rgba(36, 41, 46, 0.08);
+}
+
+.editor-pane__toolbar {
+  gap: 8px;
+}
+
+.editor-pane__toolbar button,
+.selection-card button,
+.file-card button,
+.chat-form button,
+.sidebar__tabs button {
+  padding: 10px 14px;
+  transition: transform 120ms ease, background 120ms ease;
+}
+
+.editor-pane__toolbar button:hover,
+.selection-card button:hover,
+.file-card button:hover,
+.chat-form button:hover,
+.sidebar__tabs button:hover {
+  transform: translateY(-1px);
+}
+
+.editor-pane__toolbar .is-active,
+.sidebar__tabs .is-active {
+  background: #213243;
+  color: #f7f2eb;
+}
+
+.editor-pane__body {
+  padding: 24px;
+  overflow: auto;
+}
+
+.editor-surface {
+  min-height: 100%;
+  padding: 28px 28px 120px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(250, 246, 240, 0.94));
+  box-shadow: inset 0 0 0 1px rgba(36, 41, 46, 0.06);
+  font-family: "IBM Plex Serif", Georgia, serif;
+  font-size: 1.06rem;
+  line-height: 1.75;
+}
+
+.editor-surface:focus {
+  outline: none;
+}
+
+.editor-surface p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #9a8e7d;
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.sidebar {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.sidebar__tabs {
+  gap: 8px;
+  padding: 18px;
+  border-bottom: 1px solid rgba(36, 41, 46, 0.08);
+}
+
+.sidebar__tabs button {
+  flex: 1;
+}
+
+.sidebar__panel {
+  padding: 18px;
+  display: grid;
+  gap: 18px;
+  overflow: auto;
+}
+
+.selection-card,
+.upload-card,
+.file-card,
+.chat-bubble {
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(36, 41, 46, 0.08);
+}
+
+.selection-card,
+.file-card {
+  padding: 16px;
+}
+
+.selection-card__actions,
+.file-card__actions {
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.chat-log,
+.file-list {
+  display: grid;
+  gap: 12px;
+}
+
+.chat-bubble {
+  padding: 14px 16px;
+}
+
+.chat-bubble--assistant {
+  background: rgba(246, 240, 232, 0.92);
+}
+
+.chat-bubble header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+  color: #6a5e52;
+}
+
+.chat-bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.citation-list {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.citation-list button {
+  border: none;
+  background: rgba(33, 50, 67, 0.1);
+  color: #223244;
+  border-radius: 999px;
+  padding: 8px 10px;
+}
+
+.chat-form {
+  display: grid;
+  gap: 10px;
+}
+
+.chat-form textarea {
+  min-height: 130px;
+  resize: vertical;
+  padding: 14px;
+}
+
+.chat-form button {
+  justify-self: end;
+  background: #b54d25;
+  color: #fff8f1;
+}
+
+.upload-card {
+  position: relative;
+  min-height: 110px;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  border-style: dashed;
+  color: #5d5449;
+  text-align: center;
+}
+
+.upload-card input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.footer-bar {
+  border-radius: 22px;
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.footer-bar p {
+  margin: 8px 0 0;
+  max-width: 900px;
+  color: #51483f;
+}
+
+@media (max-width: 1100px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar,
+  .footer-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .topbar__controls {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}

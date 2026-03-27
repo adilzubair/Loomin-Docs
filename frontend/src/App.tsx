@@ -1,0 +1,180 @@
+import { useEffect, useState } from 'react';
+
+import { api } from './api';
+import { EditorPane } from './components/EditorPane';
+import { Sidebar } from './components/Sidebar';
+import { TopBar } from './components/TopBar';
+import { useCollaborativeEditor } from './hooks/useCollaborativeEditor';
+import { useWorkspace } from './hooks/useWorkspace';
+import type { AssistantMetadata, ChatMessage, Citation } from './types';
+import { estimateTokens, uid } from './utils';
+
+export default function App() {
+  const workspace = useWorkspace();
+  const [activeTab, setActiveTab] = useState<'chat' | 'files'>('chat');
+  const [title, setTitle] = useState('Untitled collaboration brief');
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: uid('msg'),
+      role: 'system',
+      content: 'Upload supporting files, write in the editor, and ask the assistant to ground responses with citations.',
+    },
+  ]);
+  const [latestMetadata, setLatestMetadata] = useState<AssistantMetadata | null>(null);
+  const [focusedCitation, setFocusedCitation] = useState<Citation | null>(null);
+  const collaboration = useCollaborativeEditor(workspace.documentRecord);
+
+  const documentTokens = latestMetadata?.document_tokens ?? estimateTokens(collaboration.markdown);
+  const retrievedTokens = latestMetadata?.retrieved_tokens ?? 0;
+  const contextWindow = workspace.activeModel?.context_window ?? 8192;
+  const contextUtilization = latestMetadata?.context_utilization ?? Math.min((documentTokens + retrievedTokens) / contextWindow, 1);
+
+  useEffect(() => {
+    if (workspace.documentRecord?.title) {
+      setTitle(workspace.documentRecord.title);
+    }
+  }, [workspace.documentRecord?.title]);
+
+  async function handleSend(message: string) {
+    if (!workspace.documentRecord) {
+      return;
+    }
+    setMessages((current) => [...current, { id: uid('msg'), role: 'user', content: message }]);
+    const response = await api.chat({
+      document_id: workspace.documentRecord.id,
+      message,
+      model_key: workspace.modelKey,
+      selected_text: collaboration.selectionText || undefined,
+    });
+    pushAssistantResponse(response);
+  }
+
+  async function handleSelectionAction(instruction: 'summarize' | 'improve') {
+    if (!workspace.documentRecord || !collaboration.selectionText.trim()) {
+      return;
+    }
+    const response = await api.selectionAction({
+      document_id: workspace.documentRecord.id,
+      instruction,
+      selected_text: collaboration.selectionText,
+      model_key: workspace.modelKey,
+    });
+    if (response.applied_operation?.content) {
+      collaboration.replaceSelection(response.applied_operation.content);
+      const currentState = collaboration.getCurrentState();
+      await api.saveSnapshot(workspace.documentRecord.id, {
+        title,
+        markdown_content: currentState.markdown,
+        content_json: currentState.json as Record<string, unknown>,
+        source: 'assistant',
+      });
+      await workspace.refreshVersions(workspace.documentRecord.id);
+    }
+    pushAssistantResponse(response);
+  }
+
+  function pushAssistantResponse(response: Awaited<ReturnType<typeof api.chat>>) {
+    setLatestMetadata(response.metadata);
+    setMessages((current) => [
+      ...current,
+      {
+        id: uid('msg'),
+        role: 'assistant',
+        content: response.message,
+        citations: response.citations,
+        metadata: response.metadata,
+      },
+    ]);
+  }
+
+  async function handleUpload(fileList: FileList | null) {
+    if (!fileList?.length) {
+      return;
+    }
+    for (const file of Array.from(fileList)) {
+      await api.uploadAsset(file);
+    }
+    await workspace.refreshAssets();
+  }
+
+  async function handleDeleteAsset(assetId: number) {
+    await api.deleteAsset(assetId);
+    await workspace.refreshAssets();
+  }
+
+  async function handleReindexAsset(assetId: number) {
+    await api.reindexAsset(assetId);
+    await workspace.refreshAssets();
+  }
+
+  async function handleTitleChange(value: string) {
+    setTitle(value);
+    if (!workspace.documentRecord) {
+      return;
+    }
+    await api.saveSnapshot(workspace.documentRecord.id, {
+      title: value,
+      markdown_content: collaboration.markdown,
+      content_json: collaboration.json as Record<string, unknown>,
+      source: 'manual',
+    });
+    await workspace.refreshVersions(workspace.documentRecord.id);
+  }
+
+  if (workspace.loading || !workspace.documentRecord) {
+    return <main className="loading-shell">Preparing Loomin-Docs…</main>;
+  }
+
+  return (
+    <main className="app-shell">
+      <TopBar
+        title={title}
+        onTitleChange={handleTitleChange}
+        models={workspace.models}
+        modelKey={workspace.modelKey}
+        onModelChange={workspace.setModelKey}
+        peerLabel={collaboration.peerLabel}
+        isConnected={collaboration.isConnected}
+        contextUtilization={contextUtilization}
+        documentTokens={documentTokens}
+        retrievedTokens={retrievedTokens}
+        contextWindow={contextWindow}
+      />
+
+      <section className="workspace">
+        <EditorPane editor={collaboration.editor} EditorContent={collaboration.EditorContent} />
+
+        <Sidebar
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          messages={messages}
+          onSend={handleSend}
+          onSelectionAction={handleSelectionAction}
+          selectionText={collaboration.selectionText}
+          assets={workspace.assets}
+          onUpload={handleUpload}
+          onDeleteAsset={handleDeleteAsset}
+          onReindexAsset={handleReindexAsset}
+          activeModel={workspace.activeModel}
+          onCitationClick={setFocusedCitation}
+        />
+      </section>
+
+      <footer className="footer-bar">
+        <div>
+          <span className="eyebrow">Evidence</span>
+          <strong>
+            {focusedCitation
+              ? `${focusedCitation.asset_name}${focusedCitation.page_number ? ` · page ${focusedCitation.page_number}` : ''}`
+              : 'Select a citation to inspect its source snippet.'}
+          </strong>
+          <p>{focusedCitation?.snippet ?? 'The assistant will attach clickable evidence for every grounded response.'}</p>
+        </div>
+        <div className="footer-bar__meta">
+          <span>{workspace.versions.length} versions saved</span>
+          <span>{workspace.assets.length} reference files</span>
+        </div>
+      </footer>
+    </main>
+  );
+}
