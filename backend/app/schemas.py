@@ -92,8 +92,11 @@ class ModelProfileResponse(BaseModel):
     key: str
     display_name: str
     ollama_model: str
+    aliases: list[str] = Field(default_factory=list)
     context_window: int
     completion_reserve: int
+    available: bool = False
+    resolved_model: Optional[str] = None
 
 
 class HealthResponse(BaseModel):

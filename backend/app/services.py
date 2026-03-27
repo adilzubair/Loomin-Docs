@@ -7,7 +7,7 @@ from typing import Any, Optional, Tuple, List, Dict
 from uuid import uuid4
 
 from .config import Settings
-from .ollama import OllamaClient
+from .ollama import OllamaClient, OllamaError
 from .pii import sanitize_text
 from .repository import Repository
 from .retrieval import DocumentProcessor, EmbeddingProvider, VectorStore
@@ -48,6 +48,39 @@ class AppServices:
 
     def refresh_index(self) -> None:
         self.vector_store.load(self.repository.get_asset_chunks())
+
+    async def list_model_profiles(self) -> List[Dict[str, Any]]:
+        try:
+            available_models = await self.ollama_client.list_models()
+        except OllamaError:
+            available_models = []
+
+        available_lookup = {name.lower(): name for name in available_models}
+        profiles: List[Dict[str, Any]] = []
+        for profile in self.settings.model_profiles:
+            candidates = [
+                candidate
+                for candidate in (
+                    self.settings.get_model_override(profile.key),
+                    profile.ollama_model,
+                    *profile.aliases,
+                )
+                if candidate
+            ]
+            resolved = next((available_lookup[candidate.lower()] for candidate in candidates if candidate.lower() in available_lookup), None)
+            profiles.append(
+                {
+                    "key": profile.key,
+                    "display_name": profile.display_name,
+                    "ollama_model": profile.ollama_model,
+                    "aliases": list(profile.aliases),
+                    "context_window": profile.context_window,
+                    "completion_reserve": profile.completion_reserve,
+                    "available": resolved is not None,
+                    "resolved_model": resolved,
+                }
+            )
+        return profiles
 
     async def ingest_asset(self, filename: str, media_type: str, content: bytes) -> dict[str, Any]:
         stored_path = self.settings.upload_dir / filename

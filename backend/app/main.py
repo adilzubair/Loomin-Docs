@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .collab import CollaborationHub
 from .config import settings
 from .db import Database
+from .ollama import OllamaError
 from .repository import Repository
 from .schemas import (
     AssistantActionRequest,
@@ -127,16 +128,8 @@ async def list_document_versions(document_id: int) -> list[DocumentVersionRespon
 
 @app.get("/api/models", response_model=list[ModelProfileResponse])
 async def list_models() -> list[ModelProfileResponse]:
-    return [
-        ModelProfileResponse(
-            key=profile.key,
-            display_name=profile.display_name,
-            ollama_model=profile.ollama_model,
-            context_window=profile.context_window,
-            completion_reserve=profile.completion_reserve,
-        )
-        for profile in settings.model_profiles
-    ]
+    rows = await get_services().list_model_profiles()
+    return [ModelProfileResponse(**row) for row in rows]
 
 
 @app.get("/api/assets", response_model=list[AssetResponse])
@@ -186,19 +179,24 @@ async def assistant_chat(request: AssistantRequest) -> AssistantResponse:
         )
     except KeyError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
+    except OllamaError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
     return AssistantResponse(**payload)
 
 
 @app.post("/api/assistant/selection-action", response_model=AssistantResponse)
 async def assistant_selection_action(request: AssistantActionRequest) -> AssistantResponse:
     instruction = "Summarize the selected text." if request.instruction == "summarize" else "Improve the selected text for clarity and professionalism."
-    payload = await get_services().chat(
-        document_id=request.document_id,
-        message=instruction,
-        model_key=request.model_key,
-        selected_text=request.selected_text,
-        instruction=request.instruction,
-    )
+    try:
+        payload = await get_services().chat(
+            document_id=request.document_id,
+            message=instruction,
+            model_key=request.model_key,
+            selected_text=request.selected_text,
+            instruction=request.instruction,
+        )
+    except OllamaError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
     return AssistantResponse(**payload)
 
 

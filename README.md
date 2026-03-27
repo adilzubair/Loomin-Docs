@@ -30,6 +30,15 @@ python3 -m unittest tests.test_core
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
+For local development outside Docker, the backend now defaults to `http://127.0.0.1:11434` for Ollama. If you want to point it somewhere else, set `OLLAMA_BASE_URL`.
+
+If you are not using the offline `loomin-*` aliases yet, the backend will also fall back to standard local names like `llama3` and `mistral`. You can force a specific local model with:
+
+```bash
+export OLLAMA_MODEL_LLAMA3=llama3
+export OLLAMA_MODEL_MISTRAL=mistral
+```
+
 ### Frontend
 
 ```bash

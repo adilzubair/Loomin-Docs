@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
+from typing import Optional
 
 
 @dataclass
@@ -12,6 +13,7 @@ class ModelProfile:
     ollama_model: str
     context_window: int
     completion_reserve: int
+    aliases: tuple[str, ...] = ()
     temperature: float = 0.2
 
 
@@ -21,7 +23,7 @@ class Settings:
     data_dir: Path = field(default_factory=lambda: Path(__file__).resolve().parents[1] / "data")
     upload_dir: Path = field(default_factory=lambda: Path(__file__).resolve().parents[1] / "data" / "uploads")
     database_path: Path = field(default_factory=lambda: Path(__file__).resolve().parents[1] / "data" / "loomin_docs.db")
-    ollama_base_url: str = field(default_factory=lambda: os.getenv("OLLAMA_BASE_URL", "http://ollama:11434"))
+    ollama_base_url: str = field(default_factory=lambda: os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"))
     ollama_timeout_seconds: float = field(default_factory=lambda: float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "120")))
     chunk_size: int = field(default_factory=lambda: int(os.getenv("CHUNK_SIZE", "800")))
     chunk_overlap: int = field(default_factory=lambda: int(os.getenv("CHUNK_OVERLAP", "120")))
@@ -32,6 +34,7 @@ class Settings:
             key="llama3",
             display_name="Llama 3 8B Instruct",
             ollama_model="loomin-llama3",
+            aliases=("llama3", "llama3:8b", "llama3:8b-instruct-q4_K_M"),
             context_window=8192,
             completion_reserve=1024,
         ),
@@ -39,6 +42,7 @@ class Settings:
             key="mistral",
             display_name="Mistral 7B Instruct",
             ollama_model="loomin-mistral",
+            aliases=("mistral", "mistral:7b", "mistral:7b-instruct-v0.3-q4_K_M"),
             context_window=8192,
             completion_reserve=1024,
         ),
@@ -53,6 +57,9 @@ class Settings:
             if profile.key == key:
                 return profile
         return self.model_profiles[0]
+
+    def get_model_override(self, key: str) -> Optional[str]:
+        return os.getenv(f"OLLAMA_MODEL_{key.upper()}")
 
 
 settings = Settings()
