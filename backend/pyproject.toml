@@ -1,0 +1,23 @@
+[project]
+name = "loomin-docs-backend"
+version = "0.1.0"
+description = "Offline collaborative editor backend for Loomin-Docs"
+requires-python = ">=3.9"
+dependencies = [
+  "fastapi>=0.115,<1.0",
+  "uvicorn[standard]>=0.34,<1.0",
+  "httpx>=0.28,<1.0",
+  "python-multipart>=0.0.9,<1.0",
+  "pydantic>=2.10,<3.0",
+  "pypdf>=5.4,<6.0",
+  "numpy>=2.2,<3.0",
+]
+
+[project.optional-dependencies]
+rag = [
+  "faiss-cpu>=1.10.0,<2.0",
+  "sentence-transformers>=3.4,<4.0",
+]
+
+[tool.uv]
+package = false

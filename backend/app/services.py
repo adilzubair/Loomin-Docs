@@ -1,0 +1,199 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from time import perf_counter
+from typing import Any, Optional, Tuple, List, Dict
+from uuid import uuid4
+
+from .config import Settings
+from .ollama import OllamaClient
+from .pii import sanitize_text
+from .repository import Repository
+from .retrieval import DocumentProcessor, EmbeddingProvider, VectorStore
+from .tokenizer import estimate_tokens
+
+
+ASSISTANT_SYSTEM_PROMPT = """You are Loomin-Docs, a grounded document assistant.
+
+Rules:
+- Answer only from the provided document and retrieved snippets.
+- If the answer is not supported by the provided context, say so plainly.
+- Preserve concise professional language.
+- For editing requests, return only the revised passage with no preamble.
+"""
+
+
+@dataclass
+class AppServices:
+    settings: Settings
+    repository: Repository
+    processor: DocumentProcessor
+    vector_store: VectorStore
+    ollama_client: OllamaClient
+
+    @classmethod
+    def create(cls, settings: Settings, repository: Repository) -> "AppServices":
+        embedder = EmbeddingProvider(settings.embedding_dimensions)
+        processor = DocumentProcessor(embedder, settings.chunk_size, settings.chunk_overlap)
+        vector_store = VectorStore(settings.embedding_dimensions)
+        vector_store.load(repository.get_asset_chunks())
+        return cls(
+            settings=settings,
+            repository=repository,
+            processor=processor,
+            vector_store=vector_store,
+            ollama_client=OllamaClient(settings),
+        )
+
+    def refresh_index(self) -> None:
+        self.vector_store.load(self.repository.get_asset_chunks())
+
+    async def ingest_asset(self, filename: str, media_type: str, content: bytes) -> dict[str, Any]:
+        stored_path = self.settings.upload_dir / filename
+        stored_path.write_bytes(content)
+        asset_id = self.repository.create_asset(filename, stored_path, media_type, len(content))
+        chunks = self.processor.build_chunks(self.processor.parse_file(stored_path, media_type))
+        self.repository.replace_asset_chunks(
+            asset_id,
+            [
+                {
+                    "chunk_index": chunk.chunk_index,
+                    "content": chunk.content,
+                    "page_number": chunk.page_number,
+                    "token_count": chunk.token_count,
+                    "embedding": chunk.embedding,
+                }
+                for chunk in chunks
+            ],
+        )
+        self.refresh_index()
+        return self.repository.get_asset(asset_id)
+
+    def reindex_asset(self, asset_id: int) -> dict[str, Any]:
+        asset = self.repository.get_asset(asset_id)
+        path = Path(asset["stored_path"])
+        chunks = self.processor.build_chunks(self.processor.parse_file(path, asset["media_type"]))
+        self.repository.replace_asset_chunks(
+            asset_id,
+            [
+                {
+                    "chunk_index": chunk.chunk_index,
+                    "content": chunk.content,
+                    "page_number": chunk.page_number,
+                    "token_count": chunk.token_count,
+                    "embedding": chunk.embedding,
+                }
+                for chunk in chunks
+            ],
+        )
+        self.refresh_index()
+        return self.repository.get_asset(asset_id)
+
+    def delete_asset(self, asset_id: int) -> None:
+        stored_path = self.repository.delete_asset(asset_id)
+        if stored_path:
+            path = Path(stored_path)
+            if path.exists():
+                path.unlink()
+        self.refresh_index()
+
+    def retrieve(self, query: str, limit: Optional[int] = None) -> Tuple[List[Dict[str, Any]], float]:
+        started = perf_counter()
+        query_embedding = self.processor.embedding_provider.encode([query])[0]
+        results = self.vector_store.search(query_embedding, limit or self.settings.retrieval_limit)
+        return results, (perf_counter() - started) * 1000
+
+    async def chat(
+        self,
+        document_id: int,
+        message: str,
+        model_key: str,
+        selected_text: Optional[str] = None,
+        instruction: Optional[str] = None,
+    ) -> dict[str, Any]:
+        request_id = uuid4().hex
+        document = self.repository.get_document(document_id)
+        profile = self.settings.get_model(model_key)
+
+        sanitized_message, applied_masks = sanitize_text(message)
+        sanitized_selection, selection_masks = sanitize_text(selected_text or "")
+        combined_masks = applied_masks + selection_masks
+
+        retrieval_query = " ".join(filter(None, [sanitized_message, sanitized_selection])).strip()
+        retrieved, retrieval_ms = self.retrieve(retrieval_query or document.markdown_content[:500])
+
+        citations = [
+            {
+                "asset_id": row["asset_id"],
+                "asset_name": row["asset_name"],
+                "chunk_id": row["id"],
+                "page_number": row["page_number"],
+                "snippet": row["content"],
+                "score": round(row["score"], 4),
+            }
+            for row in retrieved
+        ]
+        self.repository.record_retrieval_event(request_id, document_id, retrieval_query, citations, retrieval_ms)
+
+        context_snippets = "\n\n".join(
+            f"[{item['asset_name']}#{item['chunk_id']}] {item['snippet']}" for item in citations
+        )
+        prompt_parts = [
+            f"Document title: {document.title}",
+            f"Document content:\n{document.markdown_content}",
+            f"Retrieved context:\n{context_snippets or 'No retrieved context.'}",
+        ]
+        if instruction and sanitized_selection:
+            prompt_parts.append(f"Instruction: {instruction}")
+            prompt_parts.append(f"Selected text:\n{sanitized_selection}")
+        else:
+            prompt_parts.append(f"User request: {sanitized_message}")
+        prompt = "\n\n".join(prompt_parts)
+
+        document_tokens = estimate_tokens(document.markdown_content)
+        retrieved_tokens = sum(item["token_count"] for item in retrieved)
+        total_context_tokens = document_tokens + retrieved_tokens + estimate_tokens(sanitized_message) + estimate_tokens(sanitized_selection)
+        answer, generation_tps = await self.ollama_client.generate(
+            profile=profile,
+            prompt=prompt,
+            system_prompt=ASSISTANT_SYSTEM_PROMPT,
+            context_window=profile.context_window,
+        )
+
+        session_id = self.repository.get_or_create_chat_session(document_id, model_key)
+        self.repository.add_chat_message(
+            session_id,
+            "user",
+            message,
+            {"request_id": request_id, "masks": combined_masks},
+        )
+        self.repository.add_chat_message(
+            session_id,
+            "assistant",
+            answer,
+            {"request_id": request_id, "citations": citations},
+        )
+
+        payload = {
+            "message": answer,
+            "citations": citations,
+            "metadata": {
+                "request_id": request_id,
+                "retrieval_ms": round(retrieval_ms, 2),
+                "generation_tps": round(generation_tps, 2),
+                "model_key": profile.key,
+                "document_tokens": document_tokens,
+                "retrieved_tokens": retrieved_tokens,
+                "total_context_tokens": total_context_tokens,
+                "context_window": profile.context_window,
+                "context_utilization": round(min(total_context_tokens / profile.context_window, 1.0), 4),
+            },
+        }
+        if instruction:
+            payload["applied_operation"] = {
+                "type": "replace_selection",
+                "instruction": instruction,
+                "content": answer,
+            }
+        return payload
