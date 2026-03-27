@@ -1,0 +1,1 @@
+# Populate this file with the exported image mapping before packaging.

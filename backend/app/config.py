@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
 
 
@@ -20,12 +21,12 @@ class Settings:
     data_dir: Path = field(default_factory=lambda: Path(__file__).resolve().parents[1] / "data")
     upload_dir: Path = field(default_factory=lambda: Path(__file__).resolve().parents[1] / "data" / "uploads")
     database_path: Path = field(default_factory=lambda: Path(__file__).resolve().parents[1] / "data" / "loomin_docs.db")
-    ollama_base_url: str = "http://ollama:11434"
-    ollama_timeout_seconds: float = 120.0
-    chunk_size: int = 800
-    chunk_overlap: int = 120
-    retrieval_limit: int = 5
-    embedding_dimensions: int = 384
+    ollama_base_url: str = field(default_factory=lambda: os.getenv("OLLAMA_BASE_URL", "http://ollama:11434"))
+    ollama_timeout_seconds: float = field(default_factory=lambda: float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "120")))
+    chunk_size: int = field(default_factory=lambda: int(os.getenv("CHUNK_SIZE", "800")))
+    chunk_overlap: int = field(default_factory=lambda: int(os.getenv("CHUNK_OVERLAP", "120")))
+    retrieval_limit: int = field(default_factory=lambda: int(os.getenv("RETRIEVAL_LIMIT", "5")))
+    embedding_dimensions: int = field(default_factory=lambda: int(os.getenv("EMBEDDING_DIMENSIONS", "384")))
     model_profiles: tuple[ModelProfile, ...] = (
         ModelProfile(
             key="llama3",

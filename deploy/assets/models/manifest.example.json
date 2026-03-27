@@ -1,0 +1,14 @@
+{
+  "models": [
+    {
+      "name": "loomin-llama3",
+      "gguf_path": "blobs/llama3-8b-instruct-q4_k_m.gguf",
+      "modelfile": "modelfiles/loomin-llama3.Modelfile"
+    },
+    {
+      "name": "loomin-mistral",
+      "gguf_path": "blobs/mistral-7b-instruct-v0.3-q4_k_m.gguf",
+      "modelfile": "modelfiles/loomin-mistral.Modelfile"
+    }
+  ]
+}

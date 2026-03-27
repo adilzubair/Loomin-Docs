@@ -1,0 +1,10 @@
+{
+  "cases": [
+    {
+      "name": "grounded_project_summary",
+      "document_id": 1,
+      "question": "Summarize the supported project requirements from the indexed files.",
+      "model_key": "llama3"
+    }
+  ]
+}

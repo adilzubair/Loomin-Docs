@@ -26,6 +26,14 @@ deploy/assets/rhel9-rpms/*
 deploy/assets/images/*
 deploy/assets/models/*
 !deploy/assets/rhel9-rpms/.gitkeep
+!deploy/assets/rhel9-rpms/README.md
+!deploy/assets/rhel9-rpms/CHECKSUMS.sha256
 !deploy/assets/images/.gitkeep
+!deploy/assets/images/README.md
+!deploy/assets/images/manifest.txt
 !deploy/assets/models/.gitkeep
+!deploy/assets/models/README.md
+!deploy/assets/models/manifest.example.json
+!deploy/assets/models/modelfiles/
+!deploy/assets/models/modelfiles/*.Modelfile
 plan/

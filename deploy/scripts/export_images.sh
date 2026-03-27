@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+IMAGE_DIR="$ROOT_DIR/assets/images"
+
+mkdir -p "$IMAGE_DIR"
+
+docker save -o "$IMAGE_DIR/loomin-docs-frontend_offline.tar" loomin-docs-frontend:offline
+docker save -o "$IMAGE_DIR/loomin-docs-backend_offline.tar" loomin-docs-backend:offline
+docker save -o "$IMAGE_DIR/ollama_ollama_offline.tar" ollama/ollama:offline
+
+cat <<'EOF' > "$IMAGE_DIR/manifest.txt"
+loomin-docs-frontend:offline -> loomin-docs-frontend_offline.tar
+loomin-docs-backend:offline -> loomin-docs-backend_offline.tar
+ollama/ollama:offline -> ollama_ollama_offline.tar
+EOF
+
+echo "Exported image tarballs into $IMAGE_DIR"

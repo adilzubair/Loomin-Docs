@@ -1,9 +1,47 @@
 # Loomin-Docs
 
-Loomin-Docs is an offline-first collaborative writing workspace built for an air-gapped evaluation environment. The repository is organized into three implementation areas:
+Loomin-Docs is an offline-first collaborative writing workspace built for an air-gapped evaluation environment. It combines a collaborative rich-text editor, a grounded local AI assistant, offline retrieval over uploaded files, and a deployable Docker bundle for a clean RHEL 9 VM.
+
+## Repository Layout
 
 - `frontend/`: React + TypeScript editor workspace
 - `backend/`: FastAPI collaboration, RAG, persistence, and Ollama integration
 - `deploy/`: offline bootstrap scripts, Docker assets, and packaging helpers
 
 Heavy deployment artifacts such as RPMs, Docker image tarballs, and model weights are intentionally excluded from git and generated into ignored directories during packaging.
+
+## Core Features
+
+- Real-time collaborative editor built around TipTap with websocket sync
+- Persistent AI sidebar for grounded chat, selection summarization, and rewrite actions
+- File ingestion for `.pdf`, `.md`, and `.txt` assets used as RAG context
+- SQLite persistence for documents, versions, chat history, and retrieval events
+- Ollama model switching with visible context-window utilization
+- PII masking before prompt assembly
+- JSON response metadata for request tracing and latency visibility
+
+## Local Development
+
+### Backend
+
+```bash
+cd backend
+python3 -m unittest tests.test_core
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+## Offline Deployment
+
+The deployable air-gapped bundle lives under [`deploy/`](/Users/muhamedadil/github/LoominDocs/deploy). See:
+
+- [`deploy/README.md`](/Users/muhamedadil/github/LoominDocs/deploy/README.md) for bootstrap instructions
+- [`deploy/ARCHITECTURE.md`](/Users/muhamedadil/github/LoominDocs/deploy/ARCHITECTURE.md) for the system diagram
+- [`backend/scripts/verify_faithfulness.py`](/Users/muhamedadil/github/LoominDocs/backend/scripts/verify_faithfulness.py) for the deterministic RAG faithfulness check
