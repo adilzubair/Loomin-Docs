@@ -64,7 +64,7 @@ class AssistantRequest(BaseModel):
 
 class AssistantActionRequest(BaseModel):
     document_id: int
-    instruction: Literal["summarize", "improve"]
+    instruction: Literal["summarize"]
     selected_text: str = Field(min_length=1)
     model_key: str = "llama3"
 

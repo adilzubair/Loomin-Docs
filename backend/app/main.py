@@ -186,14 +186,13 @@ async def assistant_chat(request: AssistantRequest) -> AssistantResponse:
 
 @app.post("/api/assistant/selection-action", response_model=AssistantResponse)
 async def assistant_selection_action(request: AssistantActionRequest) -> AssistantResponse:
-    instruction = "Summarize the selected text." if request.instruction == "summarize" else "Improve the selected text for clarity and professionalism."
     try:
         payload = await get_services().chat(
             document_id=request.document_id,
-            message=instruction,
+            message="Summarize the selected text.",
             model_key=request.model_key,
             selected_text=request.selected_text,
-            instruction=request.instruction,
+            instruction="summarize",
         )
     except OllamaError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error

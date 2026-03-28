@@ -81,7 +81,7 @@ export default function App() {
     }
   }
 
-  async function handleSelectionAction(instruction: 'summarize' | 'improve') {
+  async function handleSelectionAction() {
     if (!workspace.documentRecord || !collaboration.selectionText.trim() || isSelectionPending) {
       return;
     }
@@ -92,14 +92,14 @@ export default function App() {
       {
         id: pendingId,
         role: 'assistant',
-        content: `${instruction === 'summarize' ? 'Summarizing' : 'Improving'} the selected passage…`,
+        content: 'Summarizing the selected passage…',
         state: 'pending',
       },
     ]);
     try {
       const response = await api.selectionAction({
         document_id: workspace.documentRecord.id,
-        instruction,
+        instruction: 'summarize',
         selected_text: collaboration.selectionText,
         model_key: workspace.modelKey,
       });

@@ -10,7 +10,7 @@ export function EditorPane({
   editor: Editor | null;
   EditorContent: typeof import('@tiptap/react').EditorContent;
   selectionText: string;
-  onSelectionAction: (instruction: 'summarize' | 'improve') => Promise<void>;
+  onSelectionAction: () => Promise<void>;
   isSelectionPending: boolean;
 }) {
   const selectionWordCount = selectionText.trim().split(/\s+/).filter(Boolean).length;
@@ -43,17 +43,10 @@ export function EditorPane({
           <span className="editor-pane__toolbar-divider" />
           <button
             type="button"
-            onClick={() => void onSelectionAction('summarize')}
+            onClick={() => void onSelectionAction()}
             disabled={!selectionWordCount || isSelectionPending}
           >
             {isSelectionPending ? 'Working…' : 'Summarize'}
-          </button>
-          <button
-            type="button"
-            onClick={() => void onSelectionAction('improve')}
-            disabled={!selectionWordCount || isSelectionPending}
-          >
-            {isSelectionPending ? 'Working…' : 'Improve'}
           </button>
         </div>
       </div>

@@ -74,7 +74,7 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
-  selectionAction(payload: { document_id: number; instruction: 'summarize' | 'improve'; selected_text: string; model_key: string }) {
+  selectionAction(payload: { document_id: number; instruction: 'summarize'; selected_text: string; model_key: string }) {
     return request<AssistantResponse>('/api/assistant/selection-action', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
