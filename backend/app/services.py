@@ -21,6 +21,9 @@ Rules:
 - Answer only from the provided document and retrieved snippets.
 - If the answer is not supported by the provided context, say so plainly.
 - Preserve concise professional language.
+- For direct factual questions, answer with the fact first in one or two sentences.
+- Do not use filler preambles such as "Based on the provided context", "According to the context", or "I can answer your question as follows".
+- Do not include headings like "Revised passage", "Summary", or "Excerpt" unless the user explicitly asked for that format.
 - Treat retrieved snippets as the primary evidence for factual answers.
 - Do not infer hidden document structure, counts, timelines, or module numbering unless the retrieved text states them explicitly.
 - When the retrieved evidence is partial, say that the answer is based only on the retrieved pages or snippets.
@@ -237,6 +240,7 @@ class AppServices:
             system_prompt=ASSISTANT_SYSTEM_PROMPT,
             context_window=profile.context_window,
         )
+        answer = self._polish_grounded_answer(answer, instruction=instruction)
 
         session_id = self.repository.get_or_create_chat_session(document_id, model_key)
         self.repository.add_chat_message(
@@ -334,19 +338,27 @@ class AppServices:
 
     @staticmethod
     def _deduplicate_citations(citations: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        seen: set[tuple[int, int, Optional[int]]] = set()
+        seen: set[tuple[int, Optional[int], Optional[str], Optional[int]]] = set()
         unique: List[Dict[str, Any]] = []
         for citation in citations:
             key = (
                 int(citation["asset_id"]),
-                int(citation["chunk_id"]),
                 citation.get("page_number"),
+                citation.get("asset_name"),
+                AppServices._snippet_signature(citation.get("snippet", "")),
             )
             if key in seen:
                 continue
             seen.add(key)
             unique.append(citation)
-        return unique
+        return unique[:4]
+
+    @staticmethod
+    def _snippet_signature(snippet: str) -> Optional[str]:
+        normalized = " ".join(snippet.split()).strip().lower()
+        if not normalized:
+            return None
+        return normalized[:160]
 
     @staticmethod
     def _format_citation_snippet(citation: Dict[str, Any]) -> str:
@@ -366,6 +378,7 @@ class AppServices:
         guidance = [
             "- Use only facts that are explicitly stated in the retrieved context.",
             "- If the retrieved context is incomplete, say that clearly instead of generalizing about the whole document.",
+            "- For straightforward factual questions, respond directly without a preamble or heading.",
         ]
         if STRUCTURE_QUERY_PATTERN.search(message):
             guidance.extend(
@@ -378,3 +391,27 @@ class AppServices:
         if not citations:
             guidance.append("- If there is no retrieved evidence, say that the available context does not support an answer.")
         return "\n".join(guidance)
+
+    @staticmethod
+    def _polish_grounded_answer(answer: str, instruction: Optional[str]) -> str:
+        text = answer.strip()
+        if not text:
+            return text
+        if instruction:
+            return re.sub(r"^\s*(revised passage|summary|improved text)\s*:\s*", "", text, flags=re.IGNORECASE).strip()
+
+        text = re.sub(
+            r"^\s*(based on the provided context|according to the provided context|according to the context|from the provided context)\s*,?\s*",
+            "",
+            text,
+            flags=re.IGNORECASE,
+        )
+        text = re.sub(
+            r"^\s*(i can answer your question as follows|here'?s an answer to your question|here is an answer to your question)\s*:?\s*",
+            "",
+            text,
+            flags=re.IGNORECASE,
+        )
+        text = re.sub(r"^\s*(revised passage|summary|excerpt)\s*:\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"\n{3,}", "\n\n", text)
+        return text.strip()

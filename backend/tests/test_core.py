@@ -127,6 +127,18 @@ class ServiceBehaviorTests(unittest.TestCase):
 
         self.assertEqual(len(unique), 2)
 
+    def test_citation_deduplication_collapses_same_page_duplicates(self) -> None:
+        citations = [
+            {"asset_id": 1, "chunk_id": 10, "page_number": 2, "asset_name": "cv.pdf", "snippet": "Education Saintgits College", "score": 0.9},
+            {"asset_id": 1, "chunk_id": 11, "page_number": 2, "asset_name": "cv.pdf", "snippet": "Education   Saintgits   College", "score": 0.85},
+            {"asset_id": 1, "chunk_id": 12, "page_number": 1, "asset_name": "cv.pdf", "snippet": "Experience section", "score": 0.5},
+        ]
+
+        unique = AppServices._deduplicate_citations(citations)
+
+        self.assertEqual(len(unique), 2)
+        self.assertEqual(unique[0]["page_number"], 2)
+
     def test_grounding_guidance_adds_structure_constraints_for_module_queries(self) -> None:
         guidance = AppServices._grounding_guidance(
             "What are the main modules in the training?",
@@ -140,6 +152,19 @@ class ServiceBehaviorTests(unittest.TestCase):
         guidance = AppServices._grounding_guidance("What is this document about?", [])
 
         self.assertIn("there is no retrieved evidence", guidance.lower())
+
+    def test_polish_grounded_answer_removes_preamble(self) -> None:
+        answer = AppServices._polish_grounded_answer(
+            "Based on the provided context, I can answer your question as follows:\n\nSaintgits College of Engineering.",
+            instruction=None,
+        )
+
+        self.assertEqual(answer, "Saintgits College of Engineering.")
+
+    def test_polish_grounded_answer_strips_editing_heading(self) -> None:
+        answer = AppServices._polish_grounded_answer("Revised passage: Saintgits College of Engineering", instruction="summarize")
+
+        self.assertEqual(answer, "Saintgits College of Engineering")
 
 
 if __name__ == "__main__":
