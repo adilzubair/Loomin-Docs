@@ -57,6 +57,15 @@ The deployable air-gapped bundle lives under [`deploy/`](/Users/muhamedadil/gith
 - [`deploy/ARCHITECTURE.md`](/Users/muhamedadil/github/LoominDocs/deploy/ARCHITECTURE.md) for the system diagram
 - [`backend/scripts/verify_faithfulness.py`](/Users/muhamedadil/github/LoominDocs/backend/scripts/verify_faithfulness.py) for the deterministic RAG faithfulness check
 
+Recommended packaging sequence on the connected machine:
+
+```bash
+cd deploy
+bash scripts/build_images.sh
+bash scripts/export_images.sh
+bash scripts/build_bundle.sh
+```
+
 Before the final archive is built, the offline bundle must include:
 
 - Docker RPMs in [`deploy/assets/rhel9-rpms`](/Users/muhamedadil/github/LoominDocs/deploy/assets/rhel9-rpms)

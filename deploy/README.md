@@ -7,16 +7,28 @@
 - `assets/rhel9-rpms/`: local Docker RPMs and checksum manifest
 - `assets/images/`: pre-exported Docker image tarballs
 - `assets/models/`: GGUF files, embedding snapshot, and Modelfiles for local model creation
+- `scripts/build_images.sh`: builds and tags the exact offline image names expected by the bundle
+- `scripts/export_images.sh`: exports the offline-tagged images into tarballs
 - `scripts/build_bundle.sh`: assembles the final bootstrap archive
 
 ## Prep Checklist
 
 1. Place the required RHEL 9 Docker RPMs in `assets/rhel9-rpms/`.
-2. Place the exported image tarballs in `assets/images/`.
-3. Place the GGUF files in `assets/models/blobs/`.
-4. Stage the local `all-MiniLM-L6-v2` sentence-transformers snapshot into `assets/models/embeddings/all-MiniLM-L6-v2/`.
-5. Review or update the Modelfiles in `assets/models/modelfiles/`.
-6. Run `scripts/build_bundle.sh` to create `output/loomin-docs-bootstrap.tar.gz`.
+2. Build and tag the offline Docker images with `scripts/build_images.sh`.
+3. Export the image tarballs with `scripts/export_images.sh`.
+4. Place the GGUF files in `assets/models/blobs/`.
+5. Stage the local `all-MiniLM-L6-v2` sentence-transformers snapshot into `assets/models/embeddings/all-MiniLM-L6-v2/`.
+6. Review or update the Modelfiles in `assets/models/modelfiles/`.
+7. Run `scripts/build_bundle.sh` to create `output/loomin-docs-bootstrap.tar.gz`.
+
+Suggested online preparation flow:
+
+```bash
+cd deploy
+bash scripts/build_images.sh
+bash scripts/export_images.sh
+bash scripts/build_bundle.sh
+```
 
 Required image tarballs:
 
