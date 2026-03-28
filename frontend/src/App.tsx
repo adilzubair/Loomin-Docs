@@ -68,7 +68,7 @@ export default function App() {
         metadata: response.metadata,
       });
       setLatestMetadata(response.metadata);
-      setFocusedCitation(response.citations[0] ?? null);
+      setFocusedCitation(selectPrimaryCitation(response.citations));
     } catch (error) {
       replaceMessage(pendingId, {
         id: pendingId,
@@ -122,7 +122,7 @@ export default function App() {
         metadata: response.metadata,
       });
       setLatestMetadata(response.metadata);
-      setFocusedCitation(response.citations[0] ?? null);
+      setFocusedCitation(selectPrimaryCitation(response.citations));
     } catch (error) {
       replaceMessage(pendingId, {
         id: pendingId,
@@ -219,17 +219,22 @@ export default function App() {
       </section>
 
       <footer className="footer-bar">
-        <div>
+        <div className="footer-bar__evidence">
           <span className="eyebrow">Evidence Preview</span>
           <strong>
             {focusedCitation
               ? `${focusedCitation.asset_name}${focusedCitation.page_number ? ` · page ${focusedCitation.page_number}` : ''}`
               : 'No citation selected yet'}
           </strong>
-          <p>
-            {focusedCitation?.snippet
-              ?? 'Grounded assistant replies will load their first citation here automatically. You can also click any citation chip in the chat to inspect a different source snippet.'}
-          </p>
+          {focusedCitation ? (
+            <div className="evidence-preview">
+              <p>{formatEvidenceSnippet(focusedCitation.snippet)}</p>
+            </div>
+          ) : (
+            <p>
+              Grounded assistant replies will load their strongest citation here automatically. You can also click any citation chip in the chat to inspect a different source snippet.
+            </p>
+          )}
         </div>
         <div className="footer-bar__meta">
           <span>{workspace.versions.length} {workspace.versions.length === 1 ? 'version' : 'versions'} saved</span>
@@ -245,4 +250,24 @@ function toErrorMessage(error: unknown) {
     return error.message.replace(/^Error:\s*/, '');
   }
   return 'The assistant request could not be completed. Check the selected model and backend connection.';
+}
+
+function selectPrimaryCitation(citations: Citation[]): Citation | null {
+  if (!citations.length) {
+    return null;
+  }
+  return [...citations].sort((left, right) => right.score - left.score)[0] ?? null;
+}
+
+function formatEvidenceSnippet(snippet: string) {
+  const normalized = snippet
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .trim();
+
+  if (normalized.length <= 340) {
+    return normalized;
+  }
+
+  return `${normalized.slice(0, 337).trimEnd()}...`;
 }
