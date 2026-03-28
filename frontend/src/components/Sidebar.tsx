@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import type {
   AssetRecord,
@@ -45,6 +45,14 @@ export function Sidebar(props: SidebarProps) {
     }
     await props.onSend(input.trim());
     setInput('');
+  }
+
+  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== 'Enter' || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    void handleSubmit(event);
   }
 
   return (
@@ -97,6 +105,7 @@ export function Sidebar(props: SidebarProps) {
             <textarea
               value={input}
               onChange={(event) => setInput(event.target.value)}
+              onKeyDown={handleComposerKeyDown}
               placeholder="Ask the assistant to reason over the current document and uploaded files."
               disabled={props.isChatPending}
             />
