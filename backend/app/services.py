@@ -21,6 +21,9 @@ Rules:
 - Answer only from the provided document and retrieved snippets.
 - If the answer is not supported by the provided context, say so plainly.
 - Preserve concise professional language.
+- Treat retrieved snippets as the primary evidence for factual answers.
+- Do not infer hidden document structure, counts, timelines, or module numbering unless the retrieved text states them explicitly.
+- When the retrieved evidence is partial, say that the answer is based only on the retrieved pages or snippets.
 - For editing requests, return only the revised passage with no preamble.
 """
 
@@ -34,6 +37,11 @@ Rules:
 
 CASUAL_MESSAGE_PATTERN = re.compile(
     r"^\s*(hi|hello|hey|yo|thanks|thank you|good morning|good afternoon|good evening)\b[!.?\s]*$",
+    re.IGNORECASE,
+)
+
+STRUCTURE_QUERY_PATTERN = re.compile(
+    r"\b(module|modules|section|sections|chapter|chapters|curriculum|training)\b",
     re.IGNORECASE,
 )
 
@@ -202,18 +210,22 @@ class AppServices:
         self.repository.record_retrieval_event(request_id, document_id, retrieval_query, citations, retrieval_ms)
 
         context_snippets = "\n\n".join(
-            f"[{item['asset_name']}#{item['chunk_id']}] {item['snippet']}" for item in citations
+            self._format_citation_snippet(item) for item in citations
         )
         prompt_parts = [
             f"Document title: {document.title}",
-            f"Document content:\n{document.markdown_content}",
             f"Retrieved context:\n{context_snippets or 'No retrieved context.'}",
         ]
+        if document.markdown_content.strip():
+            prompt_parts.append(f"Editor document background:\n{self._limit_editor_context(document.markdown_content)}")
         if instruction and sanitized_selection:
             prompt_parts.append(f"Instruction: {instruction}")
             prompt_parts.append(f"Selected text:\n{sanitized_selection}")
         else:
             prompt_parts.append(f"User request: {sanitized_message}")
+            guidance = self._grounding_guidance(sanitized_message, citations)
+            if guidance:
+                prompt_parts.append(f"Answer constraints:\n{guidance}")
         prompt = "\n\n".join(prompt_parts)
 
         document_tokens = estimate_tokens(document.markdown_content)
@@ -335,3 +347,34 @@ class AppServices:
             seen.add(key)
             unique.append(citation)
         return unique
+
+    @staticmethod
+    def _format_citation_snippet(citation: Dict[str, Any]) -> str:
+        page_number = citation.get("page_number")
+        page_label = f"p.{page_number}" if page_number is not None else "no page"
+        return f"[{citation['asset_name']} {page_label}] {citation['snippet']}"
+
+    @staticmethod
+    def _limit_editor_context(markdown: str, limit: int = 2500) -> str:
+        text = markdown.strip()
+        if len(text) <= limit:
+            return text
+        return f"{text[:limit].rstrip()}..."
+
+    @staticmethod
+    def _grounding_guidance(message: str, citations: List[Dict[str, Any]]) -> str:
+        guidance = [
+            "- Use only facts that are explicitly stated in the retrieved context.",
+            "- If the retrieved context is incomplete, say that clearly instead of generalizing about the whole document.",
+        ]
+        if STRUCTURE_QUERY_PATTERN.search(message):
+            guidance.extend(
+                [
+                    "- For questions about modules, sections, chapters, or training structure, list only items whose names appear explicitly in the retrieved snippets.",
+                    "- Do not invent module numbers, ordering, or course structure from partial evidence.",
+                    "- If you summarize the topic of the training, label it as based on the retrieved pages.",
+                ]
+            )
+        if not citations:
+            guidance.append("- If there is no retrieved evidence, say that the available context does not support an answer.")
+        return "\n".join(guidance)

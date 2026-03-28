@@ -97,6 +97,20 @@ class ServiceBehaviorTests(unittest.TestCase):
 
         self.assertEqual(len(unique), 2)
 
+    def test_grounding_guidance_adds_structure_constraints_for_module_queries(self) -> None:
+        guidance = AppServices._grounding_guidance(
+            "What are the main modules in the training?",
+            [{"asset_id": 1, "chunk_id": 10, "page_number": 2, "asset_name": "a.pdf", "snippet": "Module 1"}],
+        )
+
+        self.assertIn("list only items whose names appear explicitly", guidance)
+        self.assertIn("Do not invent module numbers", guidance)
+
+    def test_grounding_guidance_handles_missing_citations(self) -> None:
+        guidance = AppServices._grounding_guidance("What is this document about?", [])
+
+        self.assertIn("there is no retrieved evidence", guidance.lower())
+
 
 if __name__ == "__main__":
     unittest.main()
