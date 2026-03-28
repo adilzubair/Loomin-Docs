@@ -2,7 +2,7 @@
   "models": [
     {
       "name": "loomin-llama3",
-      "gguf_path": "blobs/llama3-8b-instruct-q4_k_m.gguf",
+      "gguf_path": "blobs/Llama-3.1-8B-Instruct-Q3_K_M.gguf",
       "modelfile": "modelfiles/loomin-llama3.Modelfile"
     },
     {

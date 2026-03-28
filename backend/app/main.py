@@ -204,7 +204,11 @@ async def assistant_selection_action(request: AssistantActionRequest) -> Assista
 async def document_socket(websocket: WebSocket, document_id: int) -> None:
     room = await get_hub().connect(document_id, websocket)
     if room.latest_snapshot is not None:
-        await websocket.send_json(room.latest_snapshot)
+        try:
+            await websocket.send_json(room.latest_snapshot)
+        except WebSocketDisconnect:
+            await get_hub().disconnect(document_id, websocket)
+            return
     try:
         while True:
             payload = await websocket.receive_json()

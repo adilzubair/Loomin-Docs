@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
+import re
 from typing import Any, Optional, Tuple, List, Dict
 from uuid import uuid4
 
@@ -22,6 +23,19 @@ Rules:
 - Preserve concise professional language.
 - For editing requests, return only the revised passage with no preamble.
 """
+
+CHAT_FRIENDLY_SYSTEM_PROMPT = """You are Loomin-Docs, a concise and professional writing assistant.
+
+Rules:
+- For greetings or brief conversational messages, respond naturally and briefly.
+- Do not claim to have evidence or citations when none are needed.
+- Keep the tone helpful, warm, and direct.
+"""
+
+CASUAL_MESSAGE_PATTERN = re.compile(
+    r"^\s*(hi|hello|hey|yo|thanks|thank you|good morning|good afternoon|good evening)\b[!.?\s]*$",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -157,11 +171,24 @@ class AppServices:
         sanitized_message, applied_masks = sanitize_text(message)
         sanitized_selection, selection_masks = sanitize_text(selected_text or "")
         combined_masks = applied_masks + selection_masks
+        is_casual_message = instruction is None and self._is_casual_message(sanitized_message, sanitized_selection)
+
+        if is_casual_message:
+            return await self._respond_to_casual_message(
+                request_id=request_id,
+                document_id=document_id,
+                model_key=model_key,
+                profile=profile,
+                message=message,
+                sanitized_message=sanitized_message,
+                document_markdown=document.markdown_content,
+                applied_masks=combined_masks,
+            )
 
         retrieval_query = " ".join(filter(None, [sanitized_message, sanitized_selection])).strip()
         retrieved, retrieval_ms = self.retrieve(retrieval_query or document.markdown_content[:500])
 
-        citations = [
+        citations = self._deduplicate_citations([
             {
                 "asset_id": row["asset_id"],
                 "asset_name": row["asset_name"],
@@ -171,7 +198,7 @@ class AppServices:
                 "score": round(row["score"], 4),
             }
             for row in retrieved
-        ]
+        ])
         self.repository.record_retrieval_event(request_id, document_id, retrieval_query, citations, retrieval_ms)
 
         context_snippets = "\n\n".join(
@@ -235,3 +262,76 @@ class AppServices:
                 "content": answer,
             }
         return payload
+
+    async def _respond_to_casual_message(
+        self,
+        request_id: str,
+        document_id: int,
+        model_key: str,
+        profile,
+        message: str,
+        sanitized_message: str,
+        document_markdown: str,
+        applied_masks: List[str],
+    ) -> Dict[str, Any]:
+        prompt = (
+            "Respond to the following brief conversational message naturally in one or two sentences.\n\n"
+            f"Message: {sanitized_message}"
+        )
+        answer, generation_tps = await self.ollama_client.generate(
+            profile=profile,
+            prompt=prompt,
+            system_prompt=CHAT_FRIENDLY_SYSTEM_PROMPT,
+            context_window=min(profile.context_window, 2048),
+        )
+        session_id = self.repository.get_or_create_chat_session(document_id, model_key)
+        self.repository.add_chat_message(
+            session_id,
+            "user",
+            message,
+            {"request_id": request_id, "masks": applied_masks},
+        )
+        self.repository.add_chat_message(
+            session_id,
+            "assistant",
+            answer,
+            {"request_id": request_id, "citations": []},
+        )
+        return {
+            "message": answer,
+            "citations": [],
+            "metadata": {
+                "request_id": request_id,
+                "retrieval_ms": 0.0,
+                "generation_tps": round(generation_tps, 2),
+                "model_key": profile.key,
+                "document_tokens": estimate_tokens(document_markdown),
+                "retrieved_tokens": 0,
+                "total_context_tokens": estimate_tokens(sanitized_message),
+                "context_window": profile.context_window,
+                "context_utilization": round(
+                    min(estimate_tokens(sanitized_message) / profile.context_window, 1.0),
+                    4,
+                ),
+            },
+        }
+
+    @staticmethod
+    def _is_casual_message(message: str, selection_text: str) -> bool:
+        return bool(message.strip()) and not selection_text.strip() and bool(CASUAL_MESSAGE_PATTERN.match(message))
+
+    @staticmethod
+    def _deduplicate_citations(citations: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        seen: set[tuple[int, int, Optional[int]]] = set()
+        unique: List[Dict[str, Any]] = []
+        for citation in citations:
+            key = (
+                int(citation["asset_id"]),
+                int(citation["chunk_id"]),
+                citation.get("page_number"),
+            )
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(citation)
+        return unique

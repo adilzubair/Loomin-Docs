@@ -8,6 +8,7 @@ from app.db import Database
 from app.pii import sanitize_text
 from app.repository import Repository
 from app.retrieval import DocumentProcessor, EmbeddingProvider, VectorStore
+from app.services import AppServices
 from app.tokenizer import estimate_tokens
 
 
@@ -76,6 +77,25 @@ class RetrievalTests(unittest.TestCase):
 
         with self.assertRaises(RuntimeError):
             provider.ensure_ready()
+
+
+class ServiceBehaviorTests(unittest.TestCase):
+    def test_casual_message_detection(self) -> None:
+        self.assertTrue(AppServices._is_casual_message("hello", ""))
+        self.assertTrue(AppServices._is_casual_message("Thanks!", ""))
+        self.assertFalse(AppServices._is_casual_message("Summarize this", "selected text"))
+        self.assertFalse(AppServices._is_casual_message("What does the document say about Redis?", ""))
+
+    def test_citation_deduplication(self) -> None:
+        citations = [
+            {"asset_id": 1, "chunk_id": 10, "page_number": 1, "asset_name": "a.pdf", "snippet": "one", "score": 0.9},
+            {"asset_id": 1, "chunk_id": 10, "page_number": 1, "asset_name": "a.pdf", "snippet": "one", "score": 0.8},
+            {"asset_id": 1, "chunk_id": 11, "page_number": 2, "asset_name": "a.pdf", "snippet": "two", "score": 0.7},
+        ]
+
+        unique = AppServices._deduplicate_citations(citations)
+
+        self.assertEqual(len(unique), 2)
 
 
 if __name__ == "__main__":

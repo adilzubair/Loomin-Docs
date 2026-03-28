@@ -5,7 +5,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Optional
 
-from fastapi import WebSocket
+from fastapi import WebSocket, WebSocketDisconnect
 
 from .repository import Repository
 
@@ -65,7 +65,21 @@ class CollaborationHub:
             update_blob = payload.get("update_blob", "")
             if update_blob:
                 self.repository.update_latest_blob(document_id, update_blob)
+        disconnected: list[WebSocket] = []
         for peer in list(room.peers):
             if peer is sender:
                 continue
-            await peer.send_json(payload)
+            try:
+                await peer.send_json(payload)
+            except (WebSocketDisconnect, RuntimeError):
+                disconnected.append(peer)
+
+        if disconnected:
+            async with self._lock:
+                live_room = self._rooms.get(document_id)
+                if live_room is None:
+                    return
+                for peer in disconnected:
+                    live_room.peers.discard(peer)
+                if not live_room.peers:
+                    self._rooms.pop(document_id, None)

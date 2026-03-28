@@ -1,4 +1,4 @@
-FROM /models/blobs/llama3-8b-instruct-q4_k_m.gguf
+FROM /models/blobs/Llama-3.1-8B-Instruct-Q3_K_M.gguf
 
 TEMPLATE """{{ if .System }}<|start_header_id|>system<|end_header_id|>
 {{ .System }}<|eot_id|>{{ end }}{{ if .Prompt }}<|start_header_id|>user<|end_header_id|>

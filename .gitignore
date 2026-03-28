@@ -39,7 +39,11 @@ deploy/assets/models/*
 !deploy/assets/models/manifest.example.json
 !deploy/assets/models/blobs/
 !deploy/assets/models/blobs/README.md
+deploy/assets/models/blobs/*
+!deploy/assets/models/blobs/README.md
 !deploy/assets/models/embeddings/
+!deploy/assets/models/embeddings/README.md
+deploy/assets/models/embeddings/*
 !deploy/assets/models/embeddings/README.md
 !deploy/assets/models/modelfiles/
 !deploy/assets/models/modelfiles/*.Modelfile

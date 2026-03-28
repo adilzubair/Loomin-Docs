@@ -26,6 +26,18 @@
 4. Run `./setup.sh`.
 5. Open `http://localhost:5173`.
 
+## Local Host Alias
+
+The checked-in Modelfiles under `assets/models/modelfiles/` use container paths such as `/models/blobs/...` and are meant for the offline Docker deployment.
+
+If you want to create the same Ollama alias on your local host machine from the staged GGUF, use:
+
+```bash
+bash deploy/scripts/create_local_ollama_alias.sh
+```
+
+That creates the local `loomin-llama3` alias from the host filesystem path instead of the container mount path.
+
 ## Air-Gapped RAG Requirement
 
 The backend is configured to require a local embedding snapshot at runtime inside the deployment stack. If `assets/models/embeddings/all-MiniLM-L6-v2/` is missing, the backend should fail to start rather than silently falling back to a non-portable online download path.
