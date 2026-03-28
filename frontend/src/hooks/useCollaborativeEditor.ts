@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 
 import { api } from '../api';
 import type { DocumentRecord, SyncPayload } from '../types';
-import { documentToMarkdown, fromBase64, markdownSeedDocument, toBase64, uid } from '../utils';
+import { createUpdateBlobFromContent, documentToMarkdown, fromBase64, markdownSeedDocument, toBase64, uid } from '../utils';
 
 function createSocketUrl(documentId: number): string {
   const url = new URL(api.baseUrl);
@@ -29,6 +29,8 @@ export function useCollaborativeEditor(documentRecord: DocumentRecord | null) {
   const doc = useMemo(() => new Y.Doc(), [documentRecord?.id]);
   const clientIdRef = useRef(uid('client'));
   const socketRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const shouldReconnectRef = useRef(true);
   const lastRemoteRef = useRef(false);
   const debounceRef = useRef<number | null>(null);
   const [state, setState] = useState<EditorState>({
@@ -94,21 +96,56 @@ export function useCollaborativeEditor(documentRecord: DocumentRecord | null) {
     if (!documentRecord || !editor) {
       return;
     }
-    if (Object.keys(documentRecord.content_json ?? {}).length > 0) {
-      editor.commands.setContent(documentRecord.content_json as JSONContent, false);
-    } else if (documentRecord.markdown_content.trim()) {
-      editor.commands.setContent(markdownSeedDocument(documentRecord.markdown_content), false);
-    }
-    setState((current) => ({
-      ...current,
-      markdown: documentRecord.markdown_content,
-      json: (documentRecord.content_json as JSONContent) ?? {},
-    }));
-    connectSocket(documentRecord.id, editor);
+    shouldReconnectRef.current = true;
+    let cancelled = false;
+
+    const initialize = async () => {
+      let contentJson = (documentRecord.content_json as JSONContent) ?? {};
+      if (!Object.keys(contentJson).length && documentRecord.markdown_content.trim()) {
+        contentJson = markdownSeedDocument(documentRecord.markdown_content);
+      }
+
+      let updateBlob = documentRecord.latest_update_blob;
+      if (!updateBlob && Object.keys(contentJson).length) {
+        updateBlob = createUpdateBlobFromContent(contentJson);
+        await api.saveSnapshot(documentRecord.id, {
+          markdown_content: documentRecord.markdown_content,
+          content_json: contentJson as Record<string, unknown>,
+          latest_update_blob: updateBlob,
+          source: 'autosave',
+        });
+      }
+
+      if (cancelled) {
+        return;
+      }
+
+      if (updateBlob) {
+        lastRemoteRef.current = true;
+        Y.applyUpdate(doc, fromBase64(updateBlob));
+      } else if (Object.keys(contentJson).length > 0) {
+        editor.commands.setContent(contentJson, false);
+      }
+
+      setState((current) => ({
+        ...current,
+        markdown: documentRecord.markdown_content,
+        json: contentJson,
+      }));
+      connectSocket(documentRecord.id, editor);
+    };
+
+    void initialize();
     return () => {
+      cancelled = true;
+      shouldReconnectRef.current = false;
       if (socketRef.current) {
         socketRef.current.close();
         socketRef.current = null;
+      }
+      if (reconnectTimerRef.current) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
       }
       if (debounceRef.current) {
         window.clearTimeout(debounceRef.current);
@@ -134,9 +171,19 @@ export function useCollaborativeEditor(documentRecord: DocumentRecord | null) {
   }, [doc]);
 
   function connectSocket(documentId: number, activeEditor: NonNullable<typeof editor>) {
+    if (socketRef.current) {
+      socketRef.current.close();
+    }
     const socket = new WebSocket(createSocketUrl(documentId));
     socketRef.current = socket;
     socket.addEventListener('open', () => {
+      if (socketRef.current !== socket) {
+        return;
+      }
+      if (reconnectTimerRef.current) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       setState((current) => ({
         ...current,
         isConnected: true,
@@ -150,11 +197,23 @@ export function useCollaborativeEditor(documentRecord: DocumentRecord | null) {
       });
     });
     socket.addEventListener('close', () => {
+      if (socketRef.current === socket) {
+        socketRef.current = null;
+      }
       setState((current) => ({
         ...current,
         isConnected: false,
         peerLabel: 'Reconnecting…',
       }));
+      if (!shouldReconnectRef.current) {
+        return;
+      }
+      reconnectTimerRef.current = window.setTimeout(() => {
+        connectSocket(documentId, activeEditor);
+      }, 800);
+    });
+    socket.addEventListener('error', () => {
+      socket.close();
     });
     socket.addEventListener('message', (event) => {
       const payload = JSON.parse(String(event.data)) as SyncPayload;
@@ -166,14 +225,9 @@ export function useCollaborativeEditor(documentRecord: DocumentRecord | null) {
         Y.applyUpdate(doc, fromBase64(payload.update_blob));
         return;
       }
-      if (payload.type === 'snapshot') {
-        if (payload.update_blob) {
-          lastRemoteRef.current = true;
-          Y.applyUpdate(doc, fromBase64(payload.update_blob));
-        } else if (payload.content_json && Object.keys(payload.content_json).length > 0) {
-          lastRemoteRef.current = true;
-          activeEditor.commands.setContent(payload.content_json as JSONContent, false);
-        }
+      if (payload.type === 'snapshot' && payload.update_blob) {
+        lastRemoteRef.current = true;
+        Y.applyUpdate(doc, fromBase64(payload.update_blob));
         setState((current) => ({
           ...current,
           markdown: payload.markdown_content,
@@ -206,11 +260,6 @@ export function useCollaborativeEditor(documentRecord: DocumentRecord | null) {
         client_id: clientIdRef.current,
       };
       sendPayload(payload);
-      await api.saveSnapshot(documentRecord.id, {
-        markdown_content: markdown,
-        content_json: json as Record<string, unknown>,
-        source: 'autosave',
-      });
     }, 700);
   }
 
@@ -226,11 +275,13 @@ export function useCollaborativeEditor(documentRecord: DocumentRecord | null) {
       return {
         markdown: state.markdown,
         json: state.json,
+        updateBlob: '',
       };
     }
     return {
       markdown: documentToMarkdown(editor.getJSON()),
       json: editor.getJSON(),
+      updateBlob: toBase64(Y.encodeStateAsUpdate(doc)),
     };
   }
 

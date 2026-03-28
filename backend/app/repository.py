@@ -23,15 +23,15 @@ class Repository:
     def __init__(self, db: Database) -> None:
         self.db = db
 
-    def create_document(self, title: str, markdown_content: str, content_json: dict) -> DocumentRecord:
+    def create_document(self, title: str, markdown_content: str, content_json: dict, initial_update_blob: str = "") -> DocumentRecord:
         now = utc_now()
         with self.db.connect() as connection:
             cursor = connection.execute(
                 """
                 INSERT INTO documents (title, markdown_content, content_json, latest_update_blob, created_at, updated_at)
-                VALUES (?, ?, ?, '', ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (title, markdown_content, to_json(content_json), now, now),
+                (title, markdown_content, to_json(content_json), initial_update_blob, now, now),
             )
             document_id = int(cursor.lastrowid)
             self._insert_version(connection, document_id, markdown_content, content_json, "manual")

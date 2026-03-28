@@ -5,7 +5,7 @@ import type {
   DocumentVersion,
   ModelProfile,
 } from './types';
-import { markdownSeedDocument } from './utils';
+import { createUpdateBlobFromContent, markdownSeedDocument } from './utils';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 
@@ -22,20 +22,22 @@ export const api = {
   baseUrl: API_BASE,
   createDocument(title: string): Promise<DocumentRecord> {
     const initialMarkdown = '# Untitled document\n\nStart writing here.';
+    const initialJson = markdownSeedDocument(initialMarkdown);
     return request<DocumentRecord>('/api/documents', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         title,
         initial_markdown: initialMarkdown,
-        initial_json: markdownSeedDocument(initialMarkdown),
+        initial_json: initialJson,
+        initial_update_blob: createUpdateBlobFromContent(initialJson),
       }),
     });
   },
   getDocument(documentId: number): Promise<DocumentRecord> {
     return request<DocumentRecord>(`/api/documents/${documentId}`);
   },
-  saveSnapshot(documentId: number, payload: { title?: string; markdown_content: string; content_json: Record<string, unknown>; source: 'autosave' | 'manual' | 'assistant'; }) {
+  saveSnapshot(documentId: number, payload: { title?: string; markdown_content: string; content_json: Record<string, unknown>; latest_update_blob?: string; source: 'autosave' | 'manual' | 'assistant'; }) {
     return request<DocumentRecord>(`/api/documents/${documentId}/snapshot`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -10,6 +10,7 @@ class DocumentCreateRequest(BaseModel):
     title: str = Field(min_length=1, max_length=180)
     initial_markdown: str = ""
     initial_json: dict[str, Any] = Field(default_factory=dict)
+    initial_update_blob: str = ""
 
 
 class DocumentResponse(BaseModel):
@@ -17,6 +18,7 @@ class DocumentResponse(BaseModel):
     title: str
     markdown_content: str
     content_json: dict[str, Any]
+    latest_update_blob: str = ""
     created_at: datetime
     updated_at: datetime
 
@@ -34,6 +36,7 @@ class DocumentSnapshotRequest(BaseModel):
     title: Optional[str] = None
     markdown_content: str
     content_json: dict[str, Any] = Field(default_factory=dict)
+    latest_update_blob: Optional[str] = None
     source: Literal["autosave", "manual", "assistant"] = "autosave"
 
 

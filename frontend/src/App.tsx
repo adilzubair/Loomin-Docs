@@ -110,6 +110,7 @@ export default function App() {
           title,
           markdown_content: currentState.markdown,
           content_json: currentState.json as Record<string, unknown>,
+          latest_update_blob: currentState.updateBlob,
           source: 'assistant',
         });
         await workspace.refreshVersions(workspace.documentRecord.id);
@@ -170,6 +171,7 @@ export default function App() {
       title: value,
       markdown_content: collaboration.markdown,
       content_json: collaboration.json as Record<string, unknown>,
+      latest_update_blob: collaboration.getCurrentState().updateBlob,
       source: 'manual',
     });
     await workspace.refreshVersions(workspace.documentRecord.id);

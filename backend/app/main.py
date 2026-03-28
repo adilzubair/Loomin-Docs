@@ -99,12 +99,18 @@ async def health() -> HealthResponse:
 
 @app.post("/api/documents", response_model=DocumentResponse)
 async def create_document(request: DocumentCreateRequest) -> DocumentResponse:
-    record = repository.create_document(request.title, request.initial_markdown, request.initial_json)
+    record = repository.create_document(
+        request.title,
+        request.initial_markdown,
+        request.initial_json,
+        request.initial_update_blob,
+    )
     return DocumentResponse(
         id=record.id,
         title=record.title,
         markdown_content=record.markdown_content,
         content_json=record.content_json,
+        latest_update_blob=record.latest_update_blob,
         created_at=record.created_at,
         updated_at=record.updated_at,
     )
@@ -121,6 +127,7 @@ async def get_document(document_id: int) -> DocumentResponse:
         title=record.title,
         markdown_content=record.markdown_content,
         content_json=record.content_json,
+        latest_update_blob=record.latest_update_blob,
         created_at=record.created_at,
         updated_at=record.updated_at,
     )
@@ -135,6 +142,7 @@ async def save_document_snapshot(document_id: int, request: DocumentSnapshotRequ
             markdown_content=request.markdown_content,
             content_json=request.content_json,
             source=request.source,
+            latest_update_blob=request.latest_update_blob,
         )
     except KeyError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
@@ -143,6 +151,7 @@ async def save_document_snapshot(document_id: int, request: DocumentSnapshotRequ
         title=record.title,
         markdown_content=record.markdown_content,
         content_json=record.content_json,
+        latest_update_blob=record.latest_update_blob,
         created_at=record.created_at,
         updated_at=record.updated_at,
     )
@@ -232,7 +241,7 @@ async def assistant_selection_action(request: AssistantActionRequest) -> Assista
 @app.websocket("/ws/documents/{document_id}")
 async def document_socket(websocket: WebSocket, document_id: int) -> None:
     room = await get_hub().connect(document_id, websocket)
-    if room.latest_snapshot is not None:
+    if room.latest_snapshot is not None and room.latest_snapshot.get("update_blob"):
         try:
             await websocket.send_json(room.latest_snapshot)
         except WebSocketDisconnect:

@@ -1,4 +1,18 @@
 import type { JSONContent } from '@tiptap/react';
+import { getSchema } from '@tiptap/core';
+import Link from '@tiptap/extension-link';
+import StarterKit from '@tiptap/starter-kit';
+import { prosemirrorJSONToYDoc } from 'y-prosemirror';
+import * as Y from 'yjs';
+
+const editorSchema = getSchema([
+  StarterKit.configure({
+    history: false,
+  }),
+  Link.configure({
+    openOnClick: false,
+  }),
+]);
 
 export function estimateTokens(text: string): number {
   const trimmed = text.trim();
@@ -33,6 +47,11 @@ export function toBase64(bytes: Uint8Array): string {
 export function fromBase64(value: string): Uint8Array {
   const binary = atob(value);
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+export function createUpdateBlobFromContent(content: JSONContent): string {
+  const ydoc = prosemirrorJSONToYDoc(editorSchema, content, 'document');
+  return toBase64(Y.encodeStateAsUpdate(ydoc));
 }
 
 export function markdownSeedDocument(markdown: string): JSONContent {

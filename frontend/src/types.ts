@@ -3,6 +3,7 @@ export type DocumentRecord = {
   title: string;
   markdown_content: string;
   content_json: Record<string, unknown>;
+  latest_update_blob: string;
   created_at: string;
   updated_at: string;
 };
