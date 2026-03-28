@@ -13,7 +13,7 @@ Heavy deployment artifacts such as RPMs, Docker image tarballs, and model weight
 ## Core Features
 
 - Real-time collaborative editor built around TipTap with websocket sync
-- Persistent AI sidebar for grounded chat, selection summarization, and rewrite actions
+- Persistent AI sidebar for grounded chat and selection summarization
 - File ingestion for `.pdf`, `.md`, and `.txt` assets used as RAG context
 - SQLite persistence for documents, versions, chat history, and retrieval events
 - Ollama model switching with visible context-window utilization
@@ -36,7 +36,7 @@ If you are not using the offline `loomin-*` aliases yet, the backend will also f
 
 ```bash
 export OLLAMA_MODEL_LLAMA3="loomin-llama3:latest"
-export OLLAMA_MODEL_MISTRAL=mistral
+export OLLAMA_MODEL_MISTRAL="loomin-mistral:latest"
 ```
 
 To run the full FAISS + sentence-transformers stack locally, install the optional RAG dependencies and place a local `all-MiniLM-L6-v2` snapshot on disk, then point the backend at it with `EMBEDDING_MODEL_PATH`. The deployment bundle uses the staged path under [`deploy/assets/models/embeddings/all-MiniLM-L6-v2`](/Users/muhamedadil/github/LoominDocs/deploy/assets/models/embeddings).
