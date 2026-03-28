@@ -18,6 +18,26 @@
 5. Review or update the Modelfiles in `assets/models/modelfiles/`.
 6. Run `scripts/build_bundle.sh` to create `output/loomin-docs-bootstrap.tar.gz`.
 
+Required image tarballs:
+
+- `assets/images/loomin-docs-frontend_offline.tar`
+- `assets/images/loomin-docs-backend_offline.tar`
+- `assets/images/ollama_ollama_offline.tar`
+
+Required model assets:
+
+- `assets/models/blobs/Llama-3.1-8B-Instruct-Q3_K_M.gguf`
+- `assets/models/blobs/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf`
+- `assets/models/embeddings/all-MiniLM-L6-v2/`
+
+Required RPM classes:
+
+- `containerd.io-*.rpm`
+- `docker-ce-*.rpm`
+- `docker-ce-cli-*.rpm`
+- `docker-buildx-plugin-*.rpm`
+- `docker-compose-plugin-*.rpm`
+
 ## Clean VM Install
 
 1. Copy the bootstrap archive to the target RHEL 9 machine.
@@ -25,6 +45,15 @@
 3. Run `chmod +x setup.sh`.
 4. Run `./setup.sh`.
 5. Open `http://localhost:5173`.
+
+The bootstrap script now fails fast if:
+
+- required RPMs are missing
+- image tarballs are missing
+- GGUF or embedding assets are missing
+- Docker does not become ready
+- Ollama models fail to seed
+- backend health or model availability checks fail
 
 ## Local Host Alias
 

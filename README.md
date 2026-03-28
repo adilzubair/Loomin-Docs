@@ -56,3 +56,12 @@ The deployable air-gapped bundle lives under [`deploy/`](/Users/muhamedadil/gith
 - [`deploy/README.md`](/Users/muhamedadil/github/LoominDocs/deploy/README.md) for bootstrap instructions
 - [`deploy/ARCHITECTURE.md`](/Users/muhamedadil/github/LoominDocs/deploy/ARCHITECTURE.md) for the system diagram
 - [`backend/scripts/verify_faithfulness.py`](/Users/muhamedadil/github/LoominDocs/backend/scripts/verify_faithfulness.py) for the deterministic RAG faithfulness check
+
+Before the final archive is built, the offline bundle must include:
+
+- Docker RPMs in [`deploy/assets/rhel9-rpms`](/Users/muhamedadil/github/LoominDocs/deploy/assets/rhel9-rpms)
+- exported image tarballs in [`deploy/assets/images`](/Users/muhamedadil/github/LoominDocs/deploy/assets/images)
+- GGUF files in [`deploy/assets/models/blobs`](/Users/muhamedadil/github/LoominDocs/deploy/assets/models/blobs)
+- embedding snapshot in [`deploy/assets/models/embeddings/all-MiniLM-L6-v2`](/Users/muhamedadil/github/LoominDocs/deploy/assets/models/embeddings/all-MiniLM-L6-v2)
+
+The bootstrap flow is designed to fail fast on missing assets rather than partially start in a broken state.

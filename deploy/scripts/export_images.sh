@@ -6,6 +6,10 @@ IMAGE_DIR="$ROOT_DIR/assets/images"
 
 mkdir -p "$IMAGE_DIR"
 
+docker image inspect loomin-docs-frontend:offline >/dev/null
+docker image inspect loomin-docs-backend:offline >/dev/null
+docker image inspect ollama/ollama:offline >/dev/null
+
 docker save -o "$IMAGE_DIR/loomin-docs-frontend_offline.tar" loomin-docs-frontend:offline
 docker save -o "$IMAGE_DIR/loomin-docs-backend_offline.tar" loomin-docs-backend:offline
 docker save -o "$IMAGE_DIR/ollama_ollama_offline.tar" ollama/ollama:offline
