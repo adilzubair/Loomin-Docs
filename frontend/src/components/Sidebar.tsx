@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 
 import type {
   AssetRecord,
@@ -14,8 +14,6 @@ type SidebarProps = {
   onTabChange: (value: 'chat' | 'files') => void;
   messages: ChatMessage[];
   onSend: (message: string) => Promise<void>;
-  onSelectionAction: (instruction: 'summarize' | 'improve') => Promise<void>;
-  selectionText: string;
   assets: AssetRecord[];
   onUpload: (fileList: FileList | null) => Promise<void>;
   onDeleteAsset: (assetId: number) => Promise<void>;
@@ -23,16 +21,11 @@ type SidebarProps = {
   activeModel: ModelProfile | null;
   onCitationClick: (citation: Citation) => void;
   isChatPending: boolean;
-  isSelectionPending: boolean;
 };
 
 export function Sidebar(props: SidebarProps) {
   const [input, setInput] = useState('');
   const chatLogRef = useRef<HTMLDivElement | null>(null);
-  const selectionWordCount = useMemo(
-    () => props.selectionText.trim().split(/\s+/).filter(Boolean).length,
-    [props.selectionText],
-  );
 
   useEffect(() => {
     const element = chatLogRef.current;
@@ -75,34 +68,6 @@ export function Sidebar(props: SidebarProps) {
 
       {props.activeTab === 'chat' ? (
         <div className="sidebar__panel sidebar__panel--chat">
-          <div className="selection-card">
-            <div className="selection-card__copy">
-              <p className="eyebrow">Selection tools</p>
-              <strong>{selectionWordCount > 0 ? `${selectionWordCount} words selected` : 'No selection yet'}</strong>
-              <p className="selection-card__preview">
-                {selectionWordCount > 0
-                  ? props.selectionText.slice(0, 180)
-                  : 'Highlight text in the editor to summarize or improve it in place.'}
-              </p>
-            </div>
-            <div className="selection-card__actions">
-              <button
-                type="button"
-                onClick={() => props.onSelectionAction('summarize')}
-                disabled={!selectionWordCount || props.isSelectionPending}
-              >
-                {props.isSelectionPending ? 'Working…' : 'Summarize'}
-              </button>
-              <button
-                type="button"
-                onClick={() => props.onSelectionAction('improve')}
-                disabled={!selectionWordCount || props.isSelectionPending}
-              >
-                {props.isSelectionPending ? 'Working…' : 'Improve'}
-              </button>
-            </div>
-          </div>
-
           <div className="chat-log" ref={chatLogRef}>
             {props.messages.map((message) => (
               <article

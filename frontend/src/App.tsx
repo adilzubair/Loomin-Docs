@@ -218,15 +218,19 @@ export default function App() {
       />
 
       <section className="workspace">
-        <EditorPane editor={collaboration.editor} EditorContent={collaboration.EditorContent} />
+        <EditorPane
+          editor={collaboration.editor}
+          EditorContent={collaboration.EditorContent}
+          selectionText={collaboration.selectionText}
+          onSelectionAction={handleSelectionAction}
+          isSelectionPending={isSelectionPending}
+        />
 
         <Sidebar
           activeTab={activeTab}
           onTabChange={setActiveTab}
           messages={messages}
           onSend={handleSend}
-          onSelectionAction={handleSelectionAction}
-          selectionText={collaboration.selectionText}
           assets={workspace.assets}
           onUpload={handleUpload}
           onDeleteAsset={handleDeleteAsset}
@@ -234,7 +238,6 @@ export default function App() {
           activeModel={workspace.activeModel}
           onCitationClick={setFocusedCitation}
           isChatPending={isChatPending}
-          isSelectionPending={isSelectionPending}
         />
       </section>
 
