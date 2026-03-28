@@ -14,8 +14,14 @@ require_file() {
   fi
 }
 
+verify_offline_assets() {
+  echo "[1/6] Verifying offline model assets"
+  require_file "$MODEL_DIR/modelfiles"
+  require_file "$MODEL_DIR/embeddings/all-MiniLM-L6-v2"
+}
+
 install_docker_rpms() {
-  echo "[1/5] Installing Docker RPMs from $RPM_DIR"
+  echo "[2/6] Installing Docker RPMs from $RPM_DIR"
   require_file "$RPM_DIR"
   sudo dnf install -y "$RPM_DIR"/*.rpm
   sudo systemctl enable --now docker
@@ -23,18 +29,18 @@ install_docker_rpms() {
 
 verify_checksums() {
   if [[ -f "$RPM_DIR/CHECKSUMS.sha256" ]]; then
-    echo "[2/5] Verifying RPM checksums"
+    echo "[3/6] Verifying RPM checksums"
     (
       cd "$RPM_DIR"
       sha256sum --check CHECKSUMS.sha256
     )
   else
-    echo "[2/5] Skipping checksum verification because CHECKSUMS.sha256 is not present"
+    echo "[3/6] Skipping checksum verification because CHECKSUMS.sha256 is not present"
   fi
 }
 
 load_images() {
-  echo "[3/5] Loading container images"
+  echo "[4/6] Loading container images"
   require_file "$IMAGE_DIR"
   shopt -s nullglob
   local images=("$IMAGE_DIR"/*.tar)
@@ -49,7 +55,7 @@ load_images() {
 }
 
 start_stack() {
-  echo "[4/5] Starting Loomin-Docs services"
+  echo "[5/6] Starting Loomin-Docs services"
   docker compose -f "$ROOT_DIR/docker-compose.yml" up -d
 }
 
@@ -67,7 +73,7 @@ wait_for_ollama() {
 }
 
 seed_models() {
-  echo "[5/5] Seeding local Ollama models"
+  echo "[6/6] Seeding local Ollama models"
   require_file "$MODEL_DIR/modelfiles"
   wait_for_ollama
   for modelfile in "$MODEL_DIR"/modelfiles/*.Modelfile; do
@@ -78,12 +84,19 @@ seed_models() {
   done
 }
 
+verify_backend_embedding_path() {
+  echo "Verifying backend embedding assets are mounted"
+  docker exec loomin-docs-backend test -d /models/embeddings/all-MiniLM-L6-v2
+}
+
 smoke_test() {
   echo "Running post-start smoke test"
+  verify_backend_embedding_path
   curl --fail --silent http://localhost:8000/api/health >/dev/null
   echo "Loomin-Docs is ready at http://localhost:5173"
 }
 
+verify_offline_assets
 install_docker_rpms
 verify_checksums
 load_images

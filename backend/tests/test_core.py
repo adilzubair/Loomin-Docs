@@ -67,6 +67,16 @@ class RetrievalTests(unittest.TestCase):
         self.assertTrue(matches)
         self.assertTrue(any("requirements" in match["content"].lower() for match in matches))
 
+    def test_strict_local_embedding_mode_requires_snapshot_path(self) -> None:
+        provider = EmbeddingProvider(
+            64,
+            model_path=Path("/tmp/loomin-missing-embedding-model"),
+            require_local_model=True,
+        )
+
+        with self.assertRaises(RuntimeError):
+            provider.ensure_ready()
+
 
 if __name__ == "__main__":
     unittest.main()

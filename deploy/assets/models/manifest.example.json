@@ -10,5 +10,10 @@
       "gguf_path": "blobs/mistral-7b-instruct-v0.3-q4_k_m.gguf",
       "modelfile": "modelfiles/loomin-mistral.Modelfile"
     }
-  ]
+  ],
+  "embedding_model": {
+    "name": "all-MiniLM-L6-v2",
+    "snapshot_path": "embeddings/all-MiniLM-L6-v2",
+    "consumer": "backend sentence-transformers loader"
+  }
 }

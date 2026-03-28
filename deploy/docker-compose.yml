@@ -12,10 +12,14 @@ services:
     container_name: loomin-docs-backend
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
+      OFFLINE_MODELS_DIR: /models
+      EMBEDDING_MODEL_PATH: /models/embeddings/all-MiniLM-L6-v2
+      REQUIRE_LOCAL_EMBEDDINGS: "true"
     depends_on:
       - ollama
     volumes:
       - backend-data:/app/data
+      - ./assets/models:/models:ro
     ports:
       - "8000:8000"
 

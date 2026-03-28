@@ -39,6 +39,8 @@ export OLLAMA_MODEL_LLAMA3=llama3
 export OLLAMA_MODEL_MISTRAL=mistral
 ```
 
+To run the full FAISS + sentence-transformers stack locally, install the optional RAG dependencies and place a local `all-MiniLM-L6-v2` snapshot on disk, then point the backend at it with `EMBEDDING_MODEL_PATH`. The deployment bundle uses the staged path under [`deploy/assets/models/embeddings/all-MiniLM-L6-v2`](/Users/muhamedadil/github/LoominDocs/deploy/assets/models/embeddings).
+
 ### Frontend
 
 ```bash

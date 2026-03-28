@@ -6,7 +6,7 @@
 - `docker-compose.yml`: runs the frontend, backend, and Ollama services
 - `assets/rhel9-rpms/`: local Docker RPMs and checksum manifest
 - `assets/images/`: pre-exported Docker image tarballs
-- `assets/models/`: GGUF files and Modelfiles for local Ollama model creation
+- `assets/models/`: GGUF files, embedding snapshot, and Modelfiles for local model creation
 - `scripts/build_bundle.sh`: assembles the final bootstrap archive
 
 ## Prep Checklist
@@ -14,8 +14,9 @@
 1. Place the required RHEL 9 Docker RPMs in `assets/rhel9-rpms/`.
 2. Place the exported image tarballs in `assets/images/`.
 3. Place the GGUF files in `assets/models/blobs/`.
-4. Review or update the Modelfiles in `assets/models/modelfiles/`.
-5. Run `scripts/build_bundle.sh` to create `output/loomin-docs-bootstrap.tar.gz`.
+4. Stage the local `all-MiniLM-L6-v2` sentence-transformers snapshot into `assets/models/embeddings/all-MiniLM-L6-v2/`.
+5. Review or update the Modelfiles in `assets/models/modelfiles/`.
+6. Run `scripts/build_bundle.sh` to create `output/loomin-docs-bootstrap.tar.gz`.
 
 ## Clean VM Install
 
@@ -24,3 +25,7 @@
 3. Run `chmod +x setup.sh`.
 4. Run `./setup.sh`.
 5. Open `http://localhost:5173`.
+
+## Air-Gapped RAG Requirement
+
+The backend is configured to require a local embedding snapshot at runtime inside the deployment stack. If `assets/models/embeddings/all-MiniLM-L6-v2/` is missing, the backend should fail to start rather than silently falling back to a non-portable online download path.

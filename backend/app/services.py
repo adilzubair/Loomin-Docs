@@ -34,7 +34,12 @@ class AppServices:
 
     @classmethod
     def create(cls, settings: Settings, repository: Repository) -> "AppServices":
-        embedder = EmbeddingProvider(settings.embedding_dimensions)
+        embedder = EmbeddingProvider(
+            settings.embedding_dimensions,
+            model_path=settings.embedding_model_path,
+            require_local_model=settings.require_local_embeddings,
+        )
+        embedder.ensure_ready()
         processor = DocumentProcessor(embedder, settings.chunk_size, settings.chunk_overlap)
         vector_store = VectorStore(settings.embedding_dimensions)
         vector_store.load(repository.get_asset_chunks())

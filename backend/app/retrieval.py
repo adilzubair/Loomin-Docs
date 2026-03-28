@@ -38,18 +38,34 @@ class ChunkRecord:
 
 
 class EmbeddingProvider:
-    def __init__(self, dimensions: int) -> None:
+    def __init__(self, dimensions: int, model_path: Optional[Path] = None, require_local_model: bool = False) -> None:
         self.dimensions = dimensions
+        self.model_path = model_path
+        self.require_local_model = require_local_model
         self._model = None
+
+    def ensure_ready(self) -> None:
+        if self.require_local_model:
+            if SentenceTransformer is None:
+                raise RuntimeError(
+                    "sentence-transformers is not installed, but REQUIRE_LOCAL_EMBEDDINGS is enabled."
+                )
+            if self.model_path is None or not self.model_path.exists():
+                raise RuntimeError(
+                    "Local embedding model assets were not found. "
+                    f"Expected a sentence-transformers snapshot at: {self.model_path}"
+                )
 
     def encode(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
-        if SentenceTransformer is not None:
+        if SentenceTransformer is not None and self.model_path is not None and self.model_path.exists():
             if self._model is None:
-                self._model = SentenceTransformer("all-MiniLM-L6-v2")
+                self._model = SentenceTransformer(str(self.model_path), local_files_only=True)
             embeddings = self._model.encode(texts, normalize_embeddings=True)
             return [vector.tolist() for vector in embeddings]
+        if self.require_local_model:
+            self.ensure_ready()
         return [self._hash_embedding(text) for text in texts]
 
     def _hash_embedding(self, text: str) -> list[float]:
