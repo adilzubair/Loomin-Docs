@@ -39,7 +39,7 @@ Rules:
 """
 
 CASUAL_MESSAGE_PATTERN = re.compile(
-    r"^\s*(hi|hello|hey|yo|thanks|thank you|good morning|good afternoon|good evening)\b[!.?\s]*$",
+    r"^\s*(h+i+|hello+|he+y+|yo+|thanks+|thank you+|good morning|good afternoon|good evening)\b[!.?\s]*$",
     re.IGNORECASE,
 )
 

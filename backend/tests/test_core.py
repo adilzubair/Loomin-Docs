@@ -112,6 +112,8 @@ class RetrievalTests(unittest.TestCase):
 class ServiceBehaviorTests(unittest.TestCase):
     def test_casual_message_detection(self) -> None:
         self.assertTrue(AppServices._is_casual_message("hello", ""))
+        self.assertTrue(AppServices._is_casual_message("hii", ""))
+        self.assertTrue(AppServices._is_casual_message("heyy!!", ""))
         self.assertTrue(AppServices._is_casual_message("Thanks!", ""))
         self.assertFalse(AppServices._is_casual_message("Summarize this", "selected text"))
         self.assertFalse(AppServices._is_casual_message("What does the document say about Redis?", ""))
