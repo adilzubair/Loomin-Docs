@@ -1,1 +1,3 @@
-# Populate this file with the exported image mapping before packaging.
+loomin-docs-frontend:offline -> loomin-docs-frontend_offline.tar
+loomin-docs-backend:offline -> loomin-docs-backend_offline.tar
+ollama/ollama:offline -> ollama_ollama_offline.tar

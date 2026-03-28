@@ -2,7 +2,9 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUTPUT_DIR="$ROOT_DIR/output/loomin-docs-bootstrap"
+ARCHIVE_PATH="$ROOT_DIR/output/loomin-docs-bootstrap.tar.gz"
+STAGE_DIR="$ROOT_DIR/output/.bundle-stage"
+PAYLOAD_DIR="$STAGE_DIR/loomin-docs-bootstrap"
 
 require_file() {
   local path="$1"
@@ -20,15 +22,19 @@ require_file "$ROOT_DIR/assets/models/blobs/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf
 require_file "$ROOT_DIR/assets/models/embeddings/all-MiniLM-L6-v2"
 require_file "$ROOT_DIR/assets/rhel9-rpms/CHECKSUMS.sha256"
 
-rm -rf "$OUTPUT_DIR"
-mkdir -p "$OUTPUT_DIR"
+mkdir -p "$ROOT_DIR/output"
+rm -f "$ARCHIVE_PATH"
+rm -rf "$STAGE_DIR"
+mkdir -p "$PAYLOAD_DIR"
 
-cp "$ROOT_DIR/setup.sh" "$OUTPUT_DIR/setup.sh"
-cp "$ROOT_DIR/docker-compose.yml" "$OUTPUT_DIR/docker-compose.yml"
-cp -R "$ROOT_DIR/assets" "$OUTPUT_DIR/assets"
-cp -R "$ROOT_DIR/docker" "$OUTPUT_DIR/docker"
-cp "$ROOT_DIR/README.md" "$OUTPUT_DIR/README.md"
-cp "$ROOT_DIR/ARCHITECTURE.md" "$OUTPUT_DIR/ARCHITECTURE.md"
+ln -s "$ROOT_DIR/setup.sh" "$PAYLOAD_DIR/setup.sh"
+ln -s "$ROOT_DIR/docker-compose.yml" "$PAYLOAD_DIR/docker-compose.yml"
+ln -s "$ROOT_DIR/assets" "$PAYLOAD_DIR/assets"
+ln -s "$ROOT_DIR/docker" "$PAYLOAD_DIR/docker"
+ln -s "$ROOT_DIR/README.md" "$PAYLOAD_DIR/README.md"
+ln -s "$ROOT_DIR/ARCHITECTURE.md" "$PAYLOAD_DIR/ARCHITECTURE.md"
 
-tar -czf "$ROOT_DIR/output/loomin-docs-bootstrap.tar.gz" -C "$ROOT_DIR/output" loomin-docs-bootstrap
-echo "Created $ROOT_DIR/output/loomin-docs-bootstrap.tar.gz"
+tar -czh -f "$ARCHIVE_PATH" -C "$STAGE_DIR" loomin-docs-bootstrap
+rm -rf "$STAGE_DIR"
+
+echo "Created $ARCHIVE_PATH"
