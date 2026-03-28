@@ -4,7 +4,7 @@ Populate this directory with both Ollama generation models and the sentence-tran
 
 Recommended layout:
 
-- `deploy/assets/models/blobs/llama3-8b-instruct-q4_k_m.gguf`
+- `deploy/assets/models/blobs/Llama-3.1-8B-Instruct-Q3_K_M.gguf`
 - `deploy/assets/models/blobs/mistral-7b-instruct-v0.3-q4_k_m.gguf`
 - `deploy/assets/models/embeddings/all-MiniLM-L6-v2/config.json`
 - `deploy/assets/models/embeddings/all-MiniLM-L6-v2/modules.json`

@@ -46,9 +46,9 @@ class Settings:
     model_profiles: tuple[ModelProfile, ...] = (
         ModelProfile(
             key="llama3",
-            display_name="Llama 3 8B Instruct",
+            display_name="Llama 3.1 8B Instruct",
             ollama_model="loomin-llama3",
-            aliases=("llama3", "llama3:8b", "llama3:8b-instruct-q4_K_M"),
+            aliases=("loomin-llama3", "loomin-llama3:latest", "llama3.1:latest", "llama3.1", "llama3"),
             context_window=8192,
             completion_reserve=1024,
         ),
