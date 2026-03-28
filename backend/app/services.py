@@ -161,7 +161,7 @@ class AppServices:
     def retrieve(self, query: str, limit: Optional[int] = None) -> Tuple[List[Dict[str, Any]], float]:
         started = perf_counter()
         query_embedding = self.processor.embedding_provider.encode([query])[0]
-        results = self.vector_store.search(query_embedding, limit or self.settings.retrieval_limit)
+        results = self.vector_store.search(query_embedding, limit or self.settings.retrieval_limit, query)
         return results, (perf_counter() - started) * 1000
 
     async def chat(

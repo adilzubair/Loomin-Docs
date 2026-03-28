@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
+import re
 from typing import Optional, List, Tuple
 
 from .tokenizer import estimate_tokens
@@ -102,24 +103,55 @@ class VectorStore:
         else:
             self._index = None
 
-    def search(self, query_embedding: list[float], limit: int) -> list[dict]:
+    def search(self, query_embedding: list[float], limit: int, query_text: str = "") -> list[dict]:
         if not self._rows:
             return []
+        semantic_scores = self._semantic_scores(query_embedding)
+        if not query_text.strip():
+            scored = [{**row, "score": semantic_scores[index]} for index, row in enumerate(self._rows)]
+            scored.sort(key=lambda row: row["score"], reverse=True)
+            return scored[:limit]
+
+        query_tokens = _query_tokens(query_text)
+        asset_boosts = self._asset_boosts(query_tokens)
+        scored = []
+        for index, row in enumerate(self._rows):
+            lexical_score = _lexical_overlap(query_tokens, row["content"])
+            filename_score = _lexical_overlap(query_tokens, row["asset_name"])
+            domain_score = _domain_relevance(query_tokens, row["content"])
+            score = (
+                semantic_scores[index] * 0.45
+                + lexical_score * 0.2
+                + filename_score * 0.05
+                + asset_boosts.get(int(row["asset_id"]), 0.0) * 0.1
+                + domain_score * 0.2
+            )
+            scored.append({**row, "score": score})
+        scored.sort(key=lambda row: row["score"], reverse=True)
+        return scored[:limit]
+
+    def _semantic_scores(self, query_embedding: list[float]) -> list[float]:
         if self._index is not None and np is not None:
             query = np.asarray([query_embedding], dtype=np.float32)
-            distances, indices = self._index.search(query, min(limit, len(self._rows)))
-            found: list[dict] = []
+            distances, indices = self._index.search(query, len(self._rows))
+            scores = [0.0] * len(self._rows)
             for score, index in zip(distances[0], indices[0], strict=False):
                 if index < 0:
                     continue
-                found.append({**self._rows[index], "score": float(score)})
-            return found
-        scored = [
-            ({**row, "score": _dot_product(row["embedding"], query_embedding)})
-            for row in self._rows
-        ]
-        scored.sort(key=lambda row: row["score"], reverse=True)
-        return scored[:limit]
+                scores[index] = float(score)
+            return scores
+        return [_dot_product(row["embedding"], query_embedding) for row in self._rows]
+
+    def _asset_boosts(self, query_tokens: set[str]) -> dict[int, float]:
+        boosts: dict[int, float] = {}
+        for row in self._rows:
+            asset_id = int(row["asset_id"])
+            row_score = max(
+                _lexical_overlap(query_tokens, row["content"]),
+                _lexical_overlap(query_tokens, row["asset_name"]),
+            )
+            boosts[asset_id] = max(boosts.get(asset_id, 0.0), row_score)
+        return boosts
 
 
 class DocumentProcessor:
@@ -176,3 +208,54 @@ def _dot_product(left: List[float], right: List[float]) -> float:
 
 def _vector_norm(values: List[float]) -> float:
     return sum(value * value for value in values) ** 0.5
+
+
+TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
+EDUCATION_HINTS = {"university", "college", "education", "degree", "study", "studied", "attend", "attended"}
+EDUCATION_EXPANSIONS = {"education", "college", "university", "degree", "bachelor", "master", "school", "attended"}
+STOPWORDS = {
+    "a",
+    "an",
+    "are",
+    "did",
+    "do",
+    "does",
+    "for",
+    "in",
+    "is",
+    "of",
+    "on",
+    "the",
+    "to",
+    "what",
+    "which",
+    "who",
+}
+
+
+def _query_tokens(query_text: str) -> set[str]:
+    tokens = {token for token in TOKEN_PATTERN.findall(query_text.lower()) if token not in STOPWORDS}
+    if tokens & EDUCATION_HINTS:
+        tokens |= EDUCATION_EXPANSIONS
+    return tokens
+
+
+def _lexical_overlap(query_tokens: set[str], text: str) -> float:
+    if not query_tokens or not text.strip():
+        return 0.0
+    text_tokens = set(TOKEN_PATTERN.findall(text.lower()))
+    if not text_tokens:
+        return 0.0
+    overlap = query_tokens & text_tokens
+    if not overlap:
+        return 0.0
+    return len(overlap) / len(query_tokens)
+
+
+def _domain_relevance(query_tokens: set[str], text: str) -> float:
+    text_tokens = set(TOKEN_PATTERN.findall(text.lower()))
+    if query_tokens & EDUCATION_HINTS:
+        overlap = EDUCATION_EXPANSIONS & text_tokens
+        if overlap:
+            return len(overlap) / len(EDUCATION_EXPANSIONS)
+    return 0.0

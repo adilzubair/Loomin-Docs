@@ -78,6 +78,36 @@ class RetrievalTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             provider.ensure_ready()
 
+    def test_hybrid_search_boosts_education_chunk_for_university_query(self) -> None:
+        store = VectorStore(2)
+        store.load(
+            [
+                {
+                    "id": 1,
+                    "asset_id": 1,
+                    "asset_name": "AI Training.pdf",
+                    "embedding": [1.0, 0.0],
+                    "token_count": 5,
+                    "content": "Artificial intelligence training overview and course modules.",
+                    "page_number": 16,
+                },
+                {
+                    "id": 2,
+                    "asset_id": 2,
+                    "asset_name": "CVMuhamedAdilEdavanaValappil.pdf",
+                    "embedding": [0.7, 0.3],
+                    "token_count": 8,
+                    "content": "Education Saintgits College of Engineering Bachelor of Technology in Computer Science.",
+                    "page_number": 2,
+                },
+            ]
+        )
+
+        matches = store.search([1.0, 0.0], 2, "what university did adil attend")
+
+        self.assertEqual(matches[0]["asset_name"], "CVMuhamedAdilEdavanaValappil.pdf")
+        self.assertIn("Saintgits College", matches[0]["content"])
+
 
 class ServiceBehaviorTests(unittest.TestCase):
     def test_casual_message_detection(self) -> None:
