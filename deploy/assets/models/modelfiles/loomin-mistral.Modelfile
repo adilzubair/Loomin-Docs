@@ -1,4 +1,4 @@
-FROM /models/blobs/mistral-7b-instruct-v0.3-q4_k_m.gguf
+FROM /models/blobs/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf
 
 TEMPLATE """[INST] {{ if .System }}{{ .System }}
 

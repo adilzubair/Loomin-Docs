@@ -18,6 +18,10 @@ verify_offline_assets() {
   echo "[1/6] Verifying offline model assets"
   require_file "$MODEL_DIR/modelfiles"
   require_file "$MODEL_DIR/embeddings/all-MiniLM-L6-v2"
+  require_file "$MODEL_DIR/blobs/Llama-3.1-8B-Instruct-Q3_K_M.gguf"
+  require_file "$MODEL_DIR/blobs/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf"
+  require_file "$MODEL_DIR/modelfiles/loomin-llama3.Modelfile"
+  require_file "$MODEL_DIR/modelfiles/loomin-mistral.Modelfile"
 }
 
 install_docker_rpms() {

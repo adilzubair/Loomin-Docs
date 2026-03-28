@@ -7,7 +7,7 @@
     },
     {
       "name": "loomin-mistral",
-      "gguf_path": "blobs/mistral-7b-instruct-v0.3-q4_k_m.gguf",
+      "gguf_path": "blobs/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
       "modelfile": "modelfiles/loomin-mistral.Modelfile"
     }
   ],

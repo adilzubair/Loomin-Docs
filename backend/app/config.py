@@ -58,7 +58,7 @@ class Settings:
             key="mistral",
             display_name="Mistral 7B Instruct",
             ollama_model="loomin-mistral",
-            aliases=("mistral", "mistral:7b", "mistral:7b-instruct-v0.3-q4_K_M"),
+            aliases=("loomin-mistral", "loomin-mistral:latest", "mistral:latest", "mistral", "mistral:7b"),
             context_window=8192,
             completion_reserve=1024,
         ),

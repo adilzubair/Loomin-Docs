@@ -1,4 +1,4 @@
-FROM mistral:7b-instruct-v0.3-q4_K_M
+FROM mistral:7b
 
 PARAMETER temperature 0.2
 PARAMETER num_ctx 8192
