@@ -18,7 +18,20 @@ RUN pip install --no-cache-dir \
     pypdf \
     numpy \
     faiss-cpu \
-    sentence-transformers
+    scipy \
+    scikit-learn \
+    huggingface-hub \
+    Pillow \
+    tqdm \
+    transformers
+
+RUN pip install --no-cache-dir \
+    --index-url https://download.pytorch.org/whl/cpu \
+    torch==2.7.0
+
+RUN pip install --no-cache-dir \
+    sentence-transformers==3.4.1 \
+    --no-deps
 
 EXPOSE 8000
 

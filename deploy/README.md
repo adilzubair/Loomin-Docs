@@ -14,6 +14,7 @@
 ## Prep Checklist
 
 1. Place the required RHEL 9 Docker RPMs in `assets/rhel9-rpms/`.
+   - On a connected machine, you can stage them with `bash scripts/fetch_rhel9_docker_rpms.sh`.
 2. Build and tag the offline Docker images with `scripts/build_images.sh`.
 3. Export the image tarballs with `scripts/export_images.sh`.
 4. Place the GGUF files in `assets/models/blobs/`.
@@ -25,6 +26,7 @@ Suggested online preparation flow:
 
 ```bash
 cd deploy
+bash scripts/fetch_rhel9_docker_rpms.sh
 bash scripts/build_images.sh
 bash scripts/export_images.sh
 bash scripts/build_bundle.sh

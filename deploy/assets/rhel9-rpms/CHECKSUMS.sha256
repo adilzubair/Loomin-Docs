@@ -1,1 +1,5 @@
-# Populate with sha256 checksums for the offline Docker RPMs before packaging.
+b9e5f1f9f7954d269dbe4c8db61437aa20a20ebbbd9ea16885252f5f08d2cfcd  containerd.io-2.2.1-1.el9.x86_64.rpm
+bd145d02ccaf75e047e41e2fd71dc915aba30eca7974f3cf512d07908aa80ecf  docker-ce-29.3.0-1.el9.x86_64.rpm
+f3b3aed6f5c1ce09c2e584a790706814501ac5273991018c9f2193f354709422  docker-ce-cli-29.3.0-1.el9.x86_64.rpm
+7bbeeb4c18baf6a820cdbf5717c148fa1cfa92a04af7105316a7e6e68ae3e787  docker-buildx-plugin-0.31.1-1.el9.x86_64.rpm
+49c4071b8782b70e4d31d13787dd7a4ab099c9e3f68eb2870e8c2272b7a290b5  docker-compose-plugin-5.1.0-1.el9.x86_64.rpm

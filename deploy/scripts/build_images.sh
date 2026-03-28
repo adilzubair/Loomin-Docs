@@ -4,13 +4,13 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 echo "Building loomin-docs-backend:offline"
-docker build \
+DOCKER_BUILDKIT=0 docker build \
   -t loomin-docs-backend:offline \
   -f "$ROOT_DIR/docker/backend.Dockerfile" \
   "$ROOT_DIR/.."
 
 echo "Building loomin-docs-frontend:offline"
-docker build \
+DOCKER_BUILDKIT=0 docker build \
   -t loomin-docs-frontend:offline \
   -f "$ROOT_DIR/docker/frontend.Dockerfile" \
   "$ROOT_DIR/.."

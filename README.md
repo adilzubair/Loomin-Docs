@@ -61,6 +61,7 @@ Recommended packaging sequence on the connected machine:
 
 ```bash
 cd deploy
+bash scripts/fetch_rhel9_docker_rpms.sh
 bash scripts/build_images.sh
 bash scripts/export_images.sh
 bash scripts/build_bundle.sh
