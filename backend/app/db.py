@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, Optional
+
+logger = logging.getLogger(__name__)
 
 
 def utc_now() -> str:
@@ -30,6 +33,7 @@ class Database:
     def connect(self) -> Iterator[sqlite3.Connection]:
         connection = sqlite3.connect(self.path)
         connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys=ON")
         try:
             yield connection
             connection.commit()
@@ -114,5 +118,14 @@ class Database:
                     created_at TEXT NOT NULL,
                     FOREIGN KEY(document_id) REFERENCES documents(id) ON DELETE CASCADE
                 );
+
+                -- Performance indexes on foreign keys and common lookups
+                CREATE INDEX IF NOT EXISTS idx_versions_doc_id ON document_versions(document_id);
+                CREATE INDEX IF NOT EXISTS idx_chunks_asset_id ON asset_chunks(asset_id);
+                CREATE INDEX IF NOT EXISTS idx_chat_sessions_doc_model ON chat_sessions(document_id, model_key);
+                CREATE INDEX IF NOT EXISTS idx_chat_messages_session ON chat_messages(session_id);
+                CREATE INDEX IF NOT EXISTS idx_retrieval_events_doc ON retrieval_events(document_id);
+                CREATE INDEX IF NOT EXISTS idx_retrieval_events_request ON retrieval_events(request_id);
                 """
             )
+        logger.info("Database initialized at %s", self.path)

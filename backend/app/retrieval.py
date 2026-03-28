@@ -29,6 +29,9 @@ except ImportError:  # pragma: no cover
     SentenceTransformer = None
 
 
+SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+")
+
+
 @dataclass
 class ChunkRecord:
     chunk_index: int
@@ -106,31 +109,34 @@ class VectorStore:
     def search(self, query_embedding: list[float], limit: int, query_text: str = "") -> list[dict]:
         if not self._rows:
             return []
-        semantic_scores = self._semantic_scores(query_embedding)
+        semantic_scores = self._semantic_scores(query_embedding, limit)
         if not query_text.strip():
             scored = [{**row, "score": semantic_scores[index]} for index, row in enumerate(self._rows)]
             scored.sort(key=lambda row: row["score"], reverse=True)
             return scored[:limit]
 
         query_tokens = _query_tokens(query_text)
+        query_lower = query_text.strip().lower()
         asset_boosts = self._asset_boosts(query_tokens)
         scored = []
         for index, row in enumerate(self._rows):
             lexical_score = _lexical_overlap(query_tokens, row["content"])
             filename_score = _lexical_overlap(query_tokens, row["asset_name"])
+            phrase_score = _phrase_match(query_lower, row["content"])
             domain_score = _domain_relevance(query_tokens, row["content"])
             score = (
-                semantic_scores[index] * 0.45
-                + lexical_score * 0.2
+                semantic_scores[index] * 0.40
+                + lexical_score * 0.20
                 + filename_score * 0.05
-                + asset_boosts.get(int(row["asset_id"]), 0.0) * 0.1
-                + domain_score * 0.2
+                + asset_boosts.get(int(row["asset_id"]), 0.0) * 0.10
+                + phrase_score * 0.15
+                + domain_score * 0.10
             )
             scored.append({**row, "score": score})
         scored.sort(key=lambda row: row["score"], reverse=True)
         return scored[:limit]
 
-    def _semantic_scores(self, query_embedding: list[float]) -> list[float]:
+    def _semantic_scores(self, query_embedding: list[float], limit: int = 0) -> list[float]:
         if self._index is not None and np is not None:
             query = np.asarray([query_embedding], dtype=np.float32)
             distances, indices = self._index.search(query, len(self._rows))
@@ -173,13 +179,31 @@ class DocumentProcessor:
             normalized = " ".join(page_text.split())
             if not normalized:
                 continue
-            start = 0
-            while start < len(normalized):
-                end = min(len(normalized), start + self.chunk_size)
-                raw_chunks.append((normalized[start:end], page_number))
-                if end == len(normalized):
-                    break
-                start = max(0, end - self.chunk_overlap)
+            # Sentence-aware chunking: split on sentence boundaries first
+            sentences = SENTENCE_BOUNDARY.split(normalized)
+            current_chunk = ""
+            for sentence in sentences:
+                candidate = f"{current_chunk} {sentence}".strip() if current_chunk else sentence
+                if len(candidate) <= self.chunk_size:
+                    current_chunk = candidate
+                else:
+                    # Flush current chunk if it has content
+                    if current_chunk:
+                        raw_chunks.append((current_chunk, page_number))
+                    # Handle sentences that exceed chunk_size on their own
+                    if len(sentence) > self.chunk_size:
+                        start = 0
+                        while start < len(sentence):
+                            end = min(len(sentence), start + self.chunk_size)
+                            raw_chunks.append((sentence[start:end], page_number))
+                            if end == len(sentence):
+                                break
+                            start = max(0, end - self.chunk_overlap)
+                        current_chunk = ""
+                    else:
+                        current_chunk = sentence
+            if current_chunk:
+                raw_chunks.append((current_chunk, page_number))
         embeddings = self.embedding_provider.encode([content for content, _ in raw_chunks])
         return [
             ChunkRecord(
@@ -250,6 +274,27 @@ def _lexical_overlap(query_tokens: set[str], text: str) -> float:
     if not overlap:
         return 0.0
     return len(overlap) / len(query_tokens)
+
+
+def _phrase_match(query_lower: str, text: str) -> float:
+    """Boost score when the exact multi-word query phrase appears contiguously in the text."""
+    words = query_lower.split()
+    if len(words) < 2:
+        return 0.0
+    text_lower = text.lower()
+    if query_lower in text_lower:
+        return 1.0
+    # Check for longest contiguous sub-phrase match
+    best_ratio = 0.0
+    for length in range(len(words), 1, -1):
+        for start in range(len(words) - length + 1):
+            phrase = " ".join(words[start : start + length])
+            if phrase in text_lower:
+                ratio = length / len(words)
+                best_ratio = max(best_ratio, ratio)
+        if best_ratio > 0:
+            break
+    return best_ratio
 
 
 def _domain_relevance(query_tokens: set[str], text: str) -> float:

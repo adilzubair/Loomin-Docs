@@ -96,6 +96,7 @@ button {
   letter-spacing: 0.08em;
   font-size: 0.7rem;
   color: #786c5c;
+  display: block;
 }
 
 .title-input {
@@ -132,6 +133,7 @@ button {
 .token-meter__stats,
 .footer-bar__meta {
   justify-content: space-between;
+  gap: 16px;
 }
 
 .token-meter__header {
@@ -350,7 +352,8 @@ button {
 
 .chat-log,
 .file-list {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 
@@ -366,6 +369,7 @@ button {
   padding: 14px 16px;
   min-width: 0;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .chat-bubble--assistant {
@@ -431,7 +435,7 @@ button {
 }
 
 .chat-form textarea {
-  min-height: 130px;
+  min-height: 80px;
   resize: vertical;
   padding: 14px;
   width: 100%;

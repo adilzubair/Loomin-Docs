@@ -15,6 +15,8 @@ class ModelProfile:
     completion_reserve: int
     aliases: tuple[str, ...] = ()
     temperature: float = 0.2
+    num_predict: int = 1024
+    repeat_penalty: float = 1.1
 
 
 @dataclass

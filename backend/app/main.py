@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import logging
+import time
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from .collab import CollaborationHub
@@ -25,6 +27,13 @@ from .schemas import (
 )
 from .services import AppServices
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%Y-%m-%dT%H:%M:%S",
+)
+logger = logging.getLogger(__name__)
+
 
 database = Database(settings.database_path)
 repository = Repository(database)
@@ -39,7 +48,16 @@ async def lifespan(_: FastAPI):
     database.initialize()
     services = AppServices.create(settings, repository)
     hub = CollaborationHub(repository)
+    logger.info(
+        "Loomin-Docs backend started: db=%s, ollama=%s, embedding=%s",
+        settings.database_path,
+        settings.ollama_base_url,
+        settings.embedding_model_path,
+    )
     yield
+    if services and services.ollama_client:
+        await services.ollama_client.close()
+    logger.info("Loomin-Docs backend shutdown complete")
 
 
 app = FastAPI(title="Loomin-Docs Backend", lifespan=lifespan)
@@ -50,6 +68,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def request_timing_middleware(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = (time.perf_counter() - start) * 1000
+    if elapsed_ms > 100:  # Only log slow requests
+        logger.info("%s %s completed in %.1fms", request.method, request.url.path, elapsed_ms)
+    return response
 
 
 def get_services() -> AppServices:
@@ -180,6 +208,7 @@ async def assistant_chat(request: AssistantRequest) -> AssistantResponse:
     except KeyError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     except OllamaError as error:
+        logger.error("Ollama error during chat: %s", error)
         raise HTTPException(status_code=503, detail=str(error)) from error
     return AssistantResponse(**payload)
 
@@ -195,6 +224,7 @@ async def assistant_selection_action(request: AssistantActionRequest) -> Assista
             instruction="summarize",
         )
     except OllamaError as error:
+        logger.error("Ollama error during selection action: %s", error)
         raise HTTPException(status_code=503, detail=str(error)) from error
     return AssistantResponse(**payload)
 

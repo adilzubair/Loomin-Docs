@@ -1,5 +1,4 @@
 from __future__ import annotations
-
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
@@ -15,7 +14,7 @@ from .retrieval import DocumentProcessor, EmbeddingProvider, VectorStore
 from .tokenizer import estimate_tokens
 
 
-ASSISTANT_SYSTEM_PROMPT = """You are Loomin-Docs, a grounded document assistant.
+ASSISTANT_SYSTEM_PROMPT = """You are Loomin-Docs, a precise, grounded document assistant embedded in an offline writing workspace.
 
 Rules:
 - Answer only from the provided document and retrieved snippets.
@@ -39,7 +38,7 @@ Rules:
 """
 
 CASUAL_MESSAGE_PATTERN = re.compile(
-    r"^\s*(h+i+|hello+|he+y+|yo+|thanks+|thank you+|good morning|good afternoon|good evening)\b[!.?\s]*$",
+    r"^\s*(h+i+|hello+|he+y+|yo+|thanks+|thank you+|good morning|good afternoon|good evening|sup)\b[!.?\s]*$",
     re.IGNORECASE,
 )
 
@@ -221,6 +220,7 @@ class AppServices:
         ]
         if document.markdown_content.strip():
             prompt_parts.append(f"Editor document background:\n{self._limit_editor_context(document.markdown_content)}")
+
         if instruction and sanitized_selection:
             prompt_parts.append(f"Instruction: {instruction}")
             prompt_parts.append(f"Selected text:\n{sanitized_selection}")
@@ -234,6 +234,7 @@ class AppServices:
         document_tokens = estimate_tokens(document.markdown_content)
         retrieved_tokens = sum(item["token_count"] for item in retrieved)
         total_context_tokens = document_tokens + retrieved_tokens + estimate_tokens(sanitized_message) + estimate_tokens(sanitized_selection)
+
         answer, generation_tps = await self.ollama_client.generate(
             profile=profile,
             prompt=prompt,
