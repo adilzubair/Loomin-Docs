@@ -68,6 +68,7 @@ export default function App() {
         metadata: response.metadata,
       });
       setLatestMetadata(response.metadata);
+      setFocusedCitation(response.citations[0] ?? null);
     } catch (error) {
       replaceMessage(pendingId, {
         id: pendingId,
@@ -121,6 +122,7 @@ export default function App() {
         metadata: response.metadata,
       });
       setLatestMetadata(response.metadata);
+      setFocusedCitation(response.citations[0] ?? null);
     } catch (error) {
       replaceMessage(pendingId, {
         id: pendingId,
@@ -218,17 +220,20 @@ export default function App() {
 
       <footer className="footer-bar">
         <div>
-          <span className="eyebrow">Evidence</span>
+          <span className="eyebrow">Evidence Preview</span>
           <strong>
             {focusedCitation
               ? `${focusedCitation.asset_name}${focusedCitation.page_number ? ` · page ${focusedCitation.page_number}` : ''}`
-              : 'Select a citation to inspect its source snippet.'}
+              : 'No citation selected yet'}
           </strong>
-          <p>{focusedCitation?.snippet ?? 'The assistant will attach clickable evidence for every grounded response.'}</p>
+          <p>
+            {focusedCitation?.snippet
+              ?? 'Grounded assistant replies will load their first citation here automatically. You can also click any citation chip in the chat to inspect a different source snippet.'}
+          </p>
         </div>
         <div className="footer-bar__meta">
-          <span>{workspace.versions.length} versions saved</span>
-          <span>{workspace.assets.length} reference files</span>
+          <span>{workspace.versions.length} {workspace.versions.length === 1 ? 'version' : 'versions'} saved</span>
+          <span>{workspace.assets.length} reference {workspace.assets.length === 1 ? 'file' : 'files'}</span>
         </div>
       </footer>
     </main>
