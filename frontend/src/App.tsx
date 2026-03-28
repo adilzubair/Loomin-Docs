@@ -175,6 +175,24 @@ export default function App() {
     await workspace.refreshVersions(workspace.documentRecord.id);
   }
 
+  async function handleCopyShareLink() {
+    const documentId = workspace.documentRecord?.id;
+    if (!documentId) {
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('doc', String(documentId));
+    await navigator.clipboard.writeText(url.toString());
+    setMessages((current) => [
+      ...current,
+      {
+        id: uid('msg'),
+        role: 'system',
+        content: `Share link copied for document #${documentId}. Open it in another browser window or incognito session to join the same collaborative document.`,
+      },
+    ]);
+  }
+
   if (workspace.loading || !workspace.documentRecord) {
     return <main className="loading-shell">Preparing Loomin-Docs…</main>;
   }
@@ -184,6 +202,7 @@ export default function App() {
       <TopBar
         title={title}
         onTitleChange={handleTitleChange}
+        documentId={workspace.documentRecord.id}
         models={workspace.models}
         modelKey={workspace.modelKey}
         onModelChange={workspace.setModelKey}
@@ -195,6 +214,7 @@ export default function App() {
         contextWindow={contextWindow}
         modelAvailable={Boolean(workspace.activeModel?.available)}
         resolvedModel={workspace.activeModel?.resolved_model ?? null}
+        onCopyShareLink={handleCopyShareLink}
       />
 
       <section className="workspace">

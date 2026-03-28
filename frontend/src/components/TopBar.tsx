@@ -3,6 +3,7 @@ import type { ModelProfile } from '../types';
 type TopBarProps = {
   title: string;
   onTitleChange: (value: string) => void;
+  documentId: number;
   models: ModelProfile[];
   modelKey: string;
   onModelChange: (value: string) => void;
@@ -14,6 +15,7 @@ type TopBarProps = {
   contextWindow: number;
   modelAvailable: boolean;
   resolvedModel: string | null;
+  onCopyShareLink: () => void;
 };
 
 export function TopBar(props: TopBarProps) {
@@ -66,6 +68,9 @@ export function TopBar(props: TopBarProps) {
         </label>
 
         <div className="session-pill">{props.peerLabel}</div>
+        <button type="button" className="share-pill" onClick={props.onCopyShareLink}>
+          Share doc #{props.documentId}
+        </button>
       </div>
     </header>
   );

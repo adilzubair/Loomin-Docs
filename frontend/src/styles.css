@@ -202,6 +202,15 @@ button {
   font-size: 0.85rem;
 }
 
+.share-pill {
+  border-radius: 999px;
+  border: 1px solid rgba(33, 45, 60, 0.14);
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #213243;
+  white-space: nowrap;
+}
+
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(340px, 0.8fr);
