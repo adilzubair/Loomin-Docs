@@ -40,19 +40,7 @@ export function EditorPane({
           <button type="button" onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}>
             H2
           </button>
-        </div>
-      </div>
-      <div className="editor-pane__selection">
-        <div className="editor-pane__selection-copy">
-          <p className="eyebrow">Selection</p>
-          <strong>{selectionWordCount > 0 ? `${selectionWordCount} words selected` : 'No selection yet'}</strong>
-          <p className="editor-pane__selection-preview">
-            {selectionWordCount > 0
-              ? selectionText.slice(0, 220)
-              : 'Highlight text in the editor to summarize or improve it in place.'}
-          </p>
-        </div>
-        <div className="editor-pane__selection-actions">
+          <span className="editor-pane__toolbar-divider" />
           <button
             type="button"
             onClick={() => void onSelectionAction('summarize')}
