@@ -61,8 +61,11 @@ export type ModelProfile = {
   key: string;
   display_name: string;
   ollama_model: string;
+  aliases?: string[];
   context_window: number;
   completion_reserve: number;
+  available?: boolean;
+  resolved_model?: string | null;
 };
 
 export type ChatMessage = {
@@ -71,6 +74,7 @@ export type ChatMessage = {
   content: string;
   citations?: Citation[];
   metadata?: AssistantMetadata;
+  state?: 'default' | 'pending' | 'error';
 };
 
 export type SyncPayload =

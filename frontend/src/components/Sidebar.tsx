@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
   AssetRecord,
@@ -22,18 +22,32 @@ type SidebarProps = {
   onReindexAsset: (assetId: number) => Promise<void>;
   activeModel: ModelProfile | null;
   onCitationClick: (citation: Citation) => void;
+  isChatPending: boolean;
+  isSelectionPending: boolean;
 };
 
 export function Sidebar(props: SidebarProps) {
   const [input, setInput] = useState('');
+  const chatLogRef = useRef<HTMLDivElement | null>(null);
   const selectionWordCount = useMemo(
     () => props.selectionText.trim().split(/\s+/).filter(Boolean).length,
     [props.selectionText],
   );
 
+  useEffect(() => {
+    const element = chatLogRef.current;
+    if (!element) {
+      return;
+    }
+    element.scrollTo({
+      top: element.scrollHeight,
+      behavior: 'smooth',
+    });
+  }, [props.messages]);
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!input.trim()) {
+    if (!input.trim() || props.isChatPending) {
       return;
     }
     await props.onSend(input.trim());
@@ -60,27 +74,43 @@ export function Sidebar(props: SidebarProps) {
       </div>
 
       {props.activeTab === 'chat' ? (
-        <div className="sidebar__panel">
+        <div className="sidebar__panel sidebar__panel--chat">
           <div className="selection-card">
-            <div>
+            <div className="selection-card__copy">
               <p className="eyebrow">Selection tools</p>
               <strong>{selectionWordCount > 0 ? `${selectionWordCount} words selected` : 'No selection yet'}</strong>
+              <p className="selection-card__preview">
+                {selectionWordCount > 0
+                  ? props.selectionText.slice(0, 180)
+                  : 'Highlight text in the editor to summarize or improve it in place.'}
+              </p>
             </div>
             <div className="selection-card__actions">
-              <button type="button" onClick={() => props.onSelectionAction('summarize')} disabled={!selectionWordCount}>
-                Summarize
+              <button
+                type="button"
+                onClick={() => props.onSelectionAction('summarize')}
+                disabled={!selectionWordCount || props.isSelectionPending}
+              >
+                {props.isSelectionPending ? 'Working…' : 'Summarize'}
               </button>
-              <button type="button" onClick={() => props.onSelectionAction('improve')} disabled={!selectionWordCount}>
-                Improve
+              <button
+                type="button"
+                onClick={() => props.onSelectionAction('improve')}
+                disabled={!selectionWordCount || props.isSelectionPending}
+              >
+                {props.isSelectionPending ? 'Working…' : 'Improve'}
               </button>
             </div>
           </div>
 
-          <div className="chat-log">
+          <div className="chat-log" ref={chatLogRef}>
             {props.messages.map((message) => (
-              <article key={message.id} className={`chat-bubble chat-bubble--${message.role}`}>
+              <article
+                key={message.id}
+                className={`chat-bubble chat-bubble--${message.role} ${message.state ? `is-${message.state}` : ''}`}
+              >
                 <header>
-                  <span>{message.role === 'assistant' ? props.activeModel?.display_name ?? 'Assistant' : 'You'}</span>
+                  <span>{messageLabel(message.role, props.activeModel)}</span>
                   {message.metadata ? <MetadataStrip metadata={message.metadata} /> : null}
                 </header>
                 <p>{message.content}</p>
@@ -103,8 +133,18 @@ export function Sidebar(props: SidebarProps) {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder="Ask the assistant to reason over the current document and uploaded files."
+              disabled={props.isChatPending}
             />
-            <button type="submit">Send</button>
+            <div className="chat-form__footer">
+              <small>
+                {props.activeModel?.available
+                  ? `Grounded by ${props.activeModel.resolved_model ?? props.activeModel.display_name}`
+                  : 'Install or map the selected model in Ollama first.'}
+              </small>
+              <button type="submit" disabled={props.isChatPending}>
+                {props.isChatPending ? 'Thinking…' : 'Send'}
+              </button>
+            </div>
           </form>
         </div>
       ) : (
@@ -147,9 +187,19 @@ export function Sidebar(props: SidebarProps) {
 
 function MetadataStrip({ metadata }: { metadata: AssistantMetadata }) {
   return (
-    <small>
+    <small className="metadata-strip">
       {metadata.retrieval_ms} ms retrieval · {metadata.generation_tps} tok/s · {Math.round(metadata.context_utilization * 100)}%
       ctx
     </small>
   );
+}
+
+function messageLabel(role: ChatMessage['role'], activeModel: ModelProfile | null) {
+  if (role === 'assistant') {
+    return activeModel?.display_name ?? 'Assistant';
+  }
+  if (role === 'system') {
+    return 'Workspace';
+  }
+  return 'You';
 }

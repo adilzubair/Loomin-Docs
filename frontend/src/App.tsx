@@ -22,6 +22,8 @@ export default function App() {
   ]);
   const [latestMetadata, setLatestMetadata] = useState<AssistantMetadata | null>(null);
   const [focusedCitation, setFocusedCitation] = useState<Citation | null>(null);
+  const [isChatPending, setIsChatPending] = useState(false);
+  const [isSelectionPending, setIsSelectionPending] = useState(false);
   const collaboration = useCollaborativeEditor(workspace.documentRecord);
 
   const documentTokens = latestMetadata?.document_tokens ?? estimateTokens(collaboration.markdown);
@@ -36,55 +38,105 @@ export default function App() {
   }, [workspace.documentRecord?.title]);
 
   async function handleSend(message: string) {
-    if (!workspace.documentRecord) {
+    if (!workspace.documentRecord || isChatPending) {
       return;
     }
+    setIsChatPending(true);
     setMessages((current) => [...current, { id: uid('msg'), role: 'user', content: message }]);
-    const response = await api.chat({
-      document_id: workspace.documentRecord.id,
-      message,
-      model_key: workspace.modelKey,
-      selected_text: collaboration.selectionText || undefined,
-    });
-    pushAssistantResponse(response);
-  }
-
-  async function handleSelectionAction(instruction: 'summarize' | 'improve') {
-    if (!workspace.documentRecord || !collaboration.selectionText.trim()) {
-      return;
-    }
-    const response = await api.selectionAction({
-      document_id: workspace.documentRecord.id,
-      instruction,
-      selected_text: collaboration.selectionText,
-      model_key: workspace.modelKey,
-    });
-    if (response.applied_operation?.content) {
-      collaboration.replaceSelection(response.applied_operation.content);
-      const currentState = collaboration.getCurrentState();
-      await api.saveSnapshot(workspace.documentRecord.id, {
-        title,
-        markdown_content: currentState.markdown,
-        content_json: currentState.json as Record<string, unknown>,
-        source: 'assistant',
-      });
-      await workspace.refreshVersions(workspace.documentRecord.id);
-    }
-    pushAssistantResponse(response);
-  }
-
-  function pushAssistantResponse(response: Awaited<ReturnType<typeof api.chat>>) {
-    setLatestMetadata(response.metadata);
+    const pendingId = uid('msg');
     setMessages((current) => [
       ...current,
       {
-        id: uid('msg'),
+        id: pendingId,
+        role: 'assistant',
+        content: 'Thinking through the document and retrieved evidence…',
+        state: 'pending',
+      },
+    ]);
+    try {
+      const response = await api.chat({
+        document_id: workspace.documentRecord.id,
+        message,
+        model_key: workspace.modelKey,
+        selected_text: collaboration.selectionText || undefined,
+      });
+      replaceMessage(pendingId, {
+        id: pendingId,
         role: 'assistant',
         content: response.message,
         citations: response.citations,
         metadata: response.metadata,
+      });
+      setLatestMetadata(response.metadata);
+    } catch (error) {
+      replaceMessage(pendingId, {
+        id: pendingId,
+        role: 'system',
+        content: toErrorMessage(error),
+        state: 'error',
+      });
+    } finally {
+      setIsChatPending(false);
+    }
+  }
+
+  async function handleSelectionAction(instruction: 'summarize' | 'improve') {
+    if (!workspace.documentRecord || !collaboration.selectionText.trim() || isSelectionPending) {
+      return;
+    }
+    setIsSelectionPending(true);
+    const pendingId = uid('msg');
+    setMessages((current) => [
+      ...current,
+      {
+        id: pendingId,
+        role: 'assistant',
+        content: `${instruction === 'summarize' ? 'Summarizing' : 'Improving'} the selected passage…`,
+        state: 'pending',
       },
     ]);
+    try {
+      const response = await api.selectionAction({
+        document_id: workspace.documentRecord.id,
+        instruction,
+        selected_text: collaboration.selectionText,
+        model_key: workspace.modelKey,
+      });
+      if (response.applied_operation?.content) {
+        collaboration.replaceSelection(response.applied_operation.content);
+        const currentState = collaboration.getCurrentState();
+        await api.saveSnapshot(workspace.documentRecord.id, {
+          title,
+          markdown_content: currentState.markdown,
+          content_json: currentState.json as Record<string, unknown>,
+          source: 'assistant',
+        });
+        await workspace.refreshVersions(workspace.documentRecord.id);
+      }
+      replaceMessage(pendingId, {
+        id: pendingId,
+        role: 'assistant',
+        content: response.message,
+        citations: response.citations,
+        metadata: response.metadata,
+      });
+      setLatestMetadata(response.metadata);
+    } catch (error) {
+      replaceMessage(pendingId, {
+        id: pendingId,
+        role: 'system',
+        content: toErrorMessage(error),
+        state: 'error',
+      });
+    } finally {
+      setIsSelectionPending(false);
+    }
+  }
+
+  function replaceMessage(messageId: string, nextMessage: ChatMessage) {
+    setMessages((current) =>
+      current.map((message) => (message.id === messageId ? nextMessage : message)),
+    );
   }
 
   async function handleUpload(fileList: FileList | null) {
@@ -139,6 +191,8 @@ export default function App() {
         documentTokens={documentTokens}
         retrievedTokens={retrievedTokens}
         contextWindow={contextWindow}
+        modelAvailable={Boolean(workspace.activeModel?.available)}
+        resolvedModel={workspace.activeModel?.resolved_model ?? null}
       />
 
       <section className="workspace">
@@ -157,6 +211,8 @@ export default function App() {
           onReindexAsset={handleReindexAsset}
           activeModel={workspace.activeModel}
           onCitationClick={setFocusedCitation}
+          isChatPending={isChatPending}
+          isSelectionPending={isSelectionPending}
         />
       </section>
 
@@ -177,4 +233,11 @@ export default function App() {
       </footer>
     </main>
   );
+}
+
+function toErrorMessage(error: unknown) {
+  if (error instanceof Error && error.message) {
+    return error.message.replace(/^Error:\s*/, '');
+  }
+  return 'The assistant request could not be completed. Check the selected model and backend connection.';
 }

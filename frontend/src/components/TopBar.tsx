@@ -12,6 +12,8 @@ type TopBarProps = {
   documentTokens: number;
   retrievedTokens: number;
   contextWindow: number;
+  modelAvailable: boolean;
+  resolvedModel: string | null;
 };
 
 export function TopBar(props: TopBarProps) {
@@ -56,6 +58,11 @@ export function TopBar(props: TopBarProps) {
               </option>
             ))}
           </select>
+          <small className={`model-select__hint ${props.modelAvailable ? 'is-ready' : 'is-warning'}`}>
+            {props.modelAvailable
+              ? `Using ${props.resolvedModel ?? 'local alias'}`
+              : 'Model not available in Ollama'}
+          </small>
         </label>
 
         <div className="session-pill">{props.peerLabel}</div>
